@@ -1,6 +1,14 @@
-from datasets import Dataset
-from datasets import concatenate_datasets
-from datasets import load_dataset
+import csv
+import sys
+
+from datasets import (
+    Dataset,
+    IterableDataset,
+    concatenate_datasets,
+    interleave_datasets,
+    load_dataset,
+)
+from huggingface_hub import hf_hub_download
 
 
 def batch_expand_germanquad(batch):
@@ -51,7 +59,9 @@ def load_germanquad(split="train"):
     """
     Load GermanQuAD dataset and expand into query-passage-label format.
     """
-    ds = load_dataset("deepset/germanquad", split=split, trust_remote_code=True)
+    ds = load_dataset(
+        "deepset/germanquad", split=split, revision="refs/convert/parquet"
+    )
     # print(ds[0])
     return ds.map(batch_expand_germanquad, batched=True, remove_columns=ds.column_names)
 
@@ -60,26 +70,85 @@ def load_germandpr(split="train"):
     """
     Load German DPR dataset and expand into query-passage-label format.
     """
-    ds = load_dataset("deepset/germandpr", split=split, trust_remote_code=True)
+    ds = load_dataset("deepset/germandpr", split=split, revision="refs/convert/parquet")
     # print(ds[0])
     return ds.map(batch_expand_germandpr, batched=True, remove_columns=ds.column_names)
 
 
-def load_mmarco(split="train", lang="english"):
+csv.field_size_limit(sys.maxsize)
+
+
+def _load_tsv_map(repo_path):
+    local_path = hf_hub_download(
+        repo_id="unicamp-dl/mmarco",
+        filename=repo_path,
+        repo_type="dataset",
+    )
+    mapping = {}
+    with open(local_path, "r", encoding="utf-8") as f:
+        for row in csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
+            if len(row) >= 2:
+                doc_id, text = row[:2]
+                mapping[doc_id] = text
+    return mapping
+
+
+def load_mmarco(split="train", lang="german", max_samples=None):
     """
-    Load mMARCO dataset and expand into query-passage-label format.
+    Load mMARCO dataset directly from unicamp-dl/mmarco TSV files
+    and expand into query-passage-label format.
     """
-    ds = load_dataset("unicamp-dl/mmarco", lang, split=split, trust_remote_code=True)
-    # print(ds[0])
-    return ds.map(batch_expand_mmarco, batched=True, remove_columns=ds.column_names)
+    collection = _load_tsv_map(f"data/google/collections/{lang}_collection.tsv")
+    queries = _load_tsv_map(f"data/google/queries/train/{lang}_queries.train.tsv")
+    triples_path = hf_hub_download(
+        repo_id="unicamp-dl/mmarco",
+        filename="data/triples.train.ids.small.tsv",
+        repo_type="dataset",
+    )
+
+    def gen():
+        count = 0
+        with open(triples_path, "r", encoding="utf-8") as f:
+            for qid, pos_id, neg_id in csv.reader(f, delimiter="\t"):
+                if qid in queries and pos_id in collection and neg_id in collection:
+                    yield {
+                        "query": queries[qid],
+                        "passage": collection[pos_id],
+                        "label": 1,
+                    }
+                    yield {
+                        "query": queries[qid],
+                        "passage": collection[neg_id],
+                        "label": 0,
+                    }
+                    count += 1
+                    if max_samples is not None and count >= max_samples:
+                        break
+
+    if max_samples is not None:
+        return Dataset.from_generator(gen)
+
+    return IterableDataset.from_generator(gen)
 
 
 mmarco_languages = ["english", "german", "french"]
 
 
-def load_mmarco_multilang(languages=mmarco_languages, split="train"):
-    datasets_per_lang = [load_mmarco(split=split, lang=lang) for lang in languages]
-    return concatenate_datasets(datasets_per_lang)
+def load_mmarco_multilang(languages=mmarco_languages, split="train", max_samples=None):
+    datasets_per_lang = [
+        load_mmarco(split=split, lang=lang, max_samples=max_samples)
+        for lang in languages
+    ]
+    if max_samples is not None:
+        return concatenate_datasets(datasets_per_lang)
+
+    n = len(datasets_per_lang)
+    return interleave_datasets(
+        datasets_per_lang,
+        probabilities=[1 / n] * n,
+        seed=42,
+        stopping_strategy="all_exhausted",
+    ).shuffle(seed=42, buffer_size=50_000)
 
 
 def make_cross_product_dataset(queries, passages):
