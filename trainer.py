@@ -107,7 +107,7 @@ class DetachedPooledEmbedderTrainer(Trainer):
                 truncation=True,
                 max_length=self.query_max_length,
                 pad_to=self.query_pad_to,
-            )
+            ).float()
             passage_teacher_emb = batch_encode_bge_m3(
                 self.bge_m3_model,
                 self.bge_m3_tokenizer,
@@ -117,7 +117,7 @@ class DetachedPooledEmbedderTrainer(Trainer):
                 truncation=True,
                 max_length=self.passage_max_length,
                 pad_to=self.passage_pad_to,
-            )
+            ).float()
 
             # Similarity matrix
             sim_teacher = query_teacher_emb @ passage_teacher_emb.transpose(-2, -1)
@@ -207,7 +207,7 @@ class AttachedPooledEmbedderTrainer(Trainer):
                 truncation=True,
                 max_length=self.query_max_length,
                 pad_to=self.query_pad_to,
-            )
+            ).float()
             passage_teacher_emb = batch_encode_bge_m3(
                 self.bge_m3_model,
                 self.bge_m3_tokenizer,
@@ -217,11 +217,10 @@ class AttachedPooledEmbedderTrainer(Trainer):
                 truncation=True,
                 max_length=self.passage_max_length,
                 pad_to=self.passage_pad_to,
-            )
+            ).float()
 
             # Similarity matrix
             sim_teacher = query_teacher_emb @ passage_teacher_emb.transpose(-2, -1)
-            sim_teacher = sim_teacher.float()
 
             # Z-score normalization
             sim_teacher = (sim_teacher - sim_teacher.mean()) / sim_teacher.std()
@@ -250,7 +249,6 @@ class AttachedPooledEmbedderTrainer(Trainer):
 
         # Similarity matrix
         sim_student = query_student_emb @ passage_student_emb.transpose(-2, -1)
-        sim_student = sim_student.float()
 
         # Z-score normalization
         sim_student = (sim_student - sim_student.mean()) / sim_student.std()
@@ -422,7 +420,7 @@ def main():
         logging_steps=50,
         save_strategy="steps",
         save_steps=100,
-        bf16=True,
+        bf16=False,
         remove_unused_columns=False,
         dataloader_num_workers=0,
         report_to="none",
@@ -438,7 +436,7 @@ def main():
         logging_steps=100,
         save_strategy="steps",
         save_steps=5_000,
-        bf16=True,
+        bf16=False,
         remove_unused_columns=False,
         dataloader_num_workers=0,
         report_to="none",
