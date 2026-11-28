@@ -363,9 +363,6 @@ def main():
 
     student_model.setup_for_training()
 
-    optimizer = torch.optim.AdamW(
-        [p for p in student_model.parameters() if p.requires_grad], lr=learning_rate
-    )
 
     # Convert to unique queries/passages + labels_per_query
     unique_queries, unique_passages, labels_per_query = (
@@ -406,8 +403,9 @@ def main():
     warmup_args = TrainingArguments(
         output_dir="./checkpoints-warmup",
         num_train_epochs=1,
-        per_device_train_batch_size=32,
-        learning_rate=5e-05,
+        per_device_train_batch_size=batch_size,
+        learning_rate=1e-4,
+        lr_scheduler_type="cosine",
         warmup_steps=150,
         logging_steps=50,
         save_strategy="steps",
@@ -420,18 +418,20 @@ def main():
 
     mmarco_args = TrainingArguments(
         output_dir="./checkpoints-mmarco",
-        max_steps=100000,
-        per_device_train_batch_size=32,
-        learning_rate=2e-05,
-        warmup_steps=1000,
+        max_steps=100_000,
+        per_device_train_batch_size=batch_size,
+        learning_rate=2e-5,
+        lr_scheduler_type="cosine",
+        warmup_steps=100,
         logging_steps=100,
         save_strategy="steps",
-        save_steps=5000,
+        save_steps=5_000,
         bf16=True,
         remove_unused_columns=False,
         dataloader_num_workers=0,
         report_to="none",
     )
+
     common_trainer_kwargs = dict(
         model=student_model,
         data_collator=passthrough_collator,
@@ -444,7 +444,6 @@ def main():
         passage_pad_to=passage_pad_to,
         batch_size=batch_size,
         callbacks=[recall_callback],
-        optimizers=(optimizer, None),
     )
     warmup_trainer = AttachedPooledEmbedderTrainer(
         args=warmup_args, train_dataset=warmup_dataset, **common_trainer_kwargs
