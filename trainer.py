@@ -420,7 +420,7 @@ def main():
         warmup_steps=150,
         logging_steps=50,
         save_strategy="steps",
-        save_steps=500,
+        save_steps=100,
         bf16=True,
         remove_unused_columns=False,
         dataloader_num_workers=0,
