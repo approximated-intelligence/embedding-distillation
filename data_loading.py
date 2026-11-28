@@ -101,8 +101,8 @@ csv.field_size_limit(sys.maxsize)
 
 
 @offline_first
-def _cached_download(filename: str, local_files_only: bool = True) -> str:
-    return hf_cached_download(
+def _cached_hub_download(filename: str, local_files_only: bool = True) -> str:
+    return hf_hub_download(
         repo_id="unicamp-dl/mmarco",
         filename=filename,
         repo_type="dataset",
@@ -111,7 +111,7 @@ def _cached_download(filename: str, local_files_only: bool = True) -> str:
 
 
 def _load_tsv_map(repo_path):
-    local_path = _cached_download(repo_path)
+    local_path = _cached_hub_download(repo_path)
     mapping = {}
     with open(local_path, "r", encoding="utf-8") as f:
         for row in csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
@@ -128,7 +128,7 @@ def load_mmarco(split="train", lang="german", max_samples=None):
     """
     collection = _load_tsv_map(f"data/google/collections/{lang}_collection.tsv")
     queries = _load_tsv_map(f"data/google/queries/train/{lang}_queries.train.tsv")
-    triples_path = _cached_download("data/triples.train.ids.small.tsv")
+    triples_path = _cached_hub_download("data/triples.train.ids.small.tsv")
 
     def gen():
         count = 0
