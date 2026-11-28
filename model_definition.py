@@ -130,7 +130,6 @@ class ModernBertWithSparseHeadModel(ModernBertForMaskedLM):
 
         # HF weight init for new layers
         self.post_init()
-        nn.init.constant_(self.activation_head.bias, 0.1)
         valid_token_mask = torch.ones(config.vocab_size, dtype=torch.bool)
         for attr in (
             "cls_token_id",
