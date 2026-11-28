@@ -221,6 +221,7 @@ class AttachedPooledEmbedderTrainer(Trainer):
 
             # Similarity matrix
             sim_teacher = query_teacher_emb @ passage_teacher_emb.transpose(-2, -1)
+            sim_teacher = sim_teacher.float()
 
             # Z-score normalization
             sim_teacher = (sim_teacher - sim_teacher.mean()) / sim_teacher.std()
