@@ -1,5 +1,7 @@
 import os
 
+os.environ["HF_HUB_OFFLINE"] = "1"
+
 import numpy as np
 import torch
 from datasets import concatenate_datasets
@@ -355,15 +357,11 @@ def main():
     mmarco_dataset = load_mmarco_multilang(split="train")
 
     # model_class = BGEM3FlagModel("models/bge-m3", use_fp16=True)
-    os.environ["HF_HUB_OFFLINE"] = "1"
-    try:
-        model_class = BGEM3FlagModel(
-            "models/bge-m3",
-            pooling_method="mean",
-            use_fp16=True,
-        )
-    finally:
-        os.environ.pop("HF_HUB_OFFLINE", None)
+    model_class = BGEM3FlagModel(
+        "models/bge-m3",
+        pooling_method="mean",
+        use_fp16=True,
+    )
 
     bge_m3_tokenizer = model_class.tokenizer
     bge_m3_model = model_class.model
