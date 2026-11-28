@@ -118,7 +118,7 @@ class ModernBertWithSparseHeadModel(ModernBertForMaskedLM):
         self.activation_head = nn.Linear(
             self.head.dense.in_features,  # ensure activation head fits encoder
             1,
-            bias=False,  # we train without bias for the moment
+            bias=True,  # we train without bias for the moment
             device=self.head.dense.weight.device,  # ensure head is on some device as the original head
         )
         # self.activation_head = nn.Sequential(
@@ -130,6 +130,7 @@ class ModernBertWithSparseHeadModel(ModernBertForMaskedLM):
 
         # HF weight init for new layers
         self.post_init()
+        nn.init.constant_(self.activation_head.bias, 0.1)
         valid_token_mask = torch.ones(config.vocab_size, dtype=torch.bool)
         for attr in (
             "cls_token_id",
