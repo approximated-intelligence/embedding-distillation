@@ -367,7 +367,7 @@ def main():
         "models/bge-m3",
         pooling_method="mean",
         use_fp16=True,
-        devices=str(device),
+        devices=[str(device)],
     )
 
     bge_m3_tokenizer = model_class.tokenizer
