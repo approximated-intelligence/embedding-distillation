@@ -118,7 +118,7 @@ class ModernBertWithSparseHeadModel(ModernBertForMaskedLM):
         self.activation_head = nn.Linear(
             self.head.dense.in_features,  # ensure activation head fits encoder
             1,
-            bias=True,  # we train without bias for the moment
+            bias=False,  # we train without bias for the moment
             device=self.head.dense.weight.device,  # ensure head is on some device as the original head
         )
         # self.activation_head = nn.Sequential(
@@ -157,8 +157,6 @@ class ModernBertWithSparseHeadModel(ModernBertForMaskedLM):
         for p in self.activation_head.parameters():
             p.requires_grad = True
 
-        if self.activation_head.bias is not None:
-            nn.init.constant_(self.activation_head.bias, 1.0)
         return self
 
     def forward(self, input_ids, attention_mask, **kwargs):
@@ -178,7 +176,7 @@ class ModernBertWithSparseHeadModel(ModernBertForMaskedLM):
                 dtype=hidden.dtype,
                 device=hidden.device,
             )
-            token_mask = attention_mask * self.valid_token_mask[input_ids]
+            token_mask = attention_mask
             embeddings = embeddings.scatter_reduce_(
                 dim=1,
                 index=input_ids,
