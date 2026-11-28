@@ -315,6 +315,8 @@ class RecallEvaluationCallback(TrainerCallback):
                 )
 
         # Benchmark with proper full-length inputs
+        was_training = model.training
+        model.eval()
         recalls = benchmark_model(
             model=model,
             tokenizer=self.model_tokenizer,
@@ -326,6 +328,8 @@ class RecallEvaluationCallback(TrainerCallback):
             rerank_fn=self.rerank_fn,
             rerank_k=self.rerank_k,
         )
+        if was_training:
+            model.train()
 
         print("Recall:", end="")
         # Log results safely
