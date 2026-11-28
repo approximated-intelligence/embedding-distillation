@@ -347,23 +347,16 @@ def main():
     torch.set_float32_matmul_precision("high")
 
     # Load datasets
-    train_dataset = (
-        load_germandpr()
-    )  # returns HF Dataset with 'query', 'passage', 'label'
-    eval_dataset = load_germanquad(
-        split="test"
-    )  # returns HF Dataset with 'query', 'passage', 'label'
-
-    model_class = BGEM3FlagModel(
-        "models/bge-m3",
-        pooling_method="mean",  # "last" "cls"
-        # use_fp16=True # Setting use_fp16 to True speeds up computation with a slight performance degradation
-    )
-
+    eval_dataset = load_germanquad(split="test")
+    warmup_dataset = concatenate_datasets(
+        [load_germandpr(split="train"), load_germanquad(split="train")]
+    ).shuffle(seed=42)
+    mmarco_dataset = load_mmarco_multilang(split="train")
+    model_class = BGEM3FlagModel("models/bge-m3", pooling_method="mean")
     bge_m3_tokenizer = model_class.tokenizer
     bge_m3_model = model_class.model
 
-    student_tokenizer = AutoTokenizer.from_pretrained("models/ettin-encoder-32m")
+    student_tokenizer = AutoTokenizer.from_pretrained("models/ettin-encoder-17m")
     student_model = ModernBertWithSparseHeadModel.from_pretrained(
         "models/ettin-encoder-17m"
     )
@@ -410,22 +403,38 @@ def main():
         # rerank_k=50
     )
 
-    training_args = TrainingArguments(
-        output_dir="./output",
-        per_device_train_batch_size=batch_size,
-        per_device_eval_batch_size=batch_size,
-        num_train_epochs=2,
-        learning_rate=learning_rate,
-        logging_steps=128,
+    warmup_args = TrainingArguments(
+        output_dir="./checkpoints-warmup",
+        num_train_epochs=1,
+        per_device_train_batch_size=32,
+        learning_rate=5e-05,
+        warmup_steps=150,
+        logging_steps=50,
         save_strategy="steps",
-        save_steps=128,
-        # eval_strategy="epoch",
+        save_steps=500,
+        bf16=True,
         remove_unused_columns=False,
         dataloader_num_workers=0,
+        report_to="none",
     )
 
-    trainer = AttachedPooledEmbedderTrainer(
+    mmarco_args = TrainingArguments(
+        output_dir="./checkpoints-mmarco",
+        max_steps=100000,
+        per_device_train_batch_size=32,
+        learning_rate=2e-05,
+        warmup_steps=1000,
+        logging_steps=100,
+        save_strategy="steps",
+        save_steps=5000,
+        bf16=True,
+        remove_unused_columns=False,
+        dataloader_num_workers=0,
+        report_to="none",
+    )
+    common_trainer_kwargs = dict(
         model=student_model,
+        data_collator=passthrough_collator,
         model_tokenizer=student_tokenizer,
         bge_m3_model=bge_m3_model,
         bge_m3_tokenizer=bge_m3_tokenizer,
@@ -434,15 +443,17 @@ def main():
         passage_max_length=passage_max_length,
         passage_pad_to=passage_pad_to,
         batch_size=batch_size,
-        train_dataset=train_dataset,
-        # eval_dataset=eval_dataset,
-        data_collator=passthrough_collator,
-        optimizers=(optimizer, None),
         callbacks=[recall_callback],
-        args=training_args,
+        optimizers=(optimizer, None),
     )
-
-    trainer.train()
+    warmup_trainer = AttachedPooledEmbedderTrainer(
+        args=warmup_args, train_dataset=warmup_dataset, **common_trainer_kwargs
+    )
+    warmup_trainer.train()
+    mmarco_trainer = AttachedPooledEmbedderTrainer(
+        args=mmarco_args, train_dataset=mmarco_dataset, **common_trainer_kwargs
+    )
+    mmarco_trainer.train()
 
 
 if __name__ == "__main__":
