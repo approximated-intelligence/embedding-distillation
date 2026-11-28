@@ -2,12 +2,7 @@ import csv
 import sys
 from functools import wraps
 
-from datasets import (
-    Dataset,
-    DownloadConfig,
-    concatenate_datasets,
-    load_dataset,
-)
+from datasets import Dataset, DownloadConfig, concatenate_datasets, load_dataset
 from huggingface_hub import hf_hub_download
 
 
