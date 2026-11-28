@@ -376,6 +376,8 @@ def main():
     )
 
     student_model.setup_for_training()
+    bge_m3_model.model = torch.compile(bge_m3_model.model, dynamic=True)
+    student_model = torch.compile(student_model, dynamic=True)
 
     # Convert to unique queries/passages + labels_per_query
     unique_queries, unique_passages, labels_per_query = (
