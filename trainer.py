@@ -351,7 +351,6 @@ def main():
 
     # set default device
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    torch.set_default_device(device)
 
     # use fast float32 computations
     torch.set_float32_matmul_precision("high")
@@ -368,6 +367,7 @@ def main():
         "models/bge-m3",
         pooling_method="mean",
         use_fp16=True,
+        devices=str(device),
     )
 
     bge_m3_tokenizer = model_class.tokenizer
@@ -381,6 +381,7 @@ def main():
     )
 
     student_model.setup_for_training()
+    student_model.to(device)
 
     # Convert to unique queries/passages + labels_per_query
     unique_queries, unique_passages, labels_per_query = (
