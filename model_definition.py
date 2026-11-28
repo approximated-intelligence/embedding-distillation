@@ -162,7 +162,7 @@ class ModernBertWithSparseHeadModel(ModernBertForMaskedLM):
                 dtype=hidden.dtype,
                 device=hidden.device,
             )
-            token_mask = attention_mask * self.valid_token_mask[input_ids]
+            token_mask = attention_mask  #  * self.valid_token_mask[input_ids]
             embeddings = embeddings.scatter_reduce_(
                 dim=1,
                 index=input_ids,
@@ -203,16 +203,16 @@ class ModernBertWithSparseHeadModel(ModernBertForMaskedLM):
             dtype=torch.bool,
             device=model.activation_head.weight.device,
         )
-        # for attr in (
-        #     "cls_token_id",
-        #     "sep_token_id",
-        #     "pad_token_id",
-        #     "bos_token_id",
-        #     "eos_token_id",
-        # ):
-        #     tok_id = getattr(model.config, attr, None)
-        #     if tok_id is not None and 0 <= tok_id < model.config.vocab_size:
-        #         valid_token_mask[tok_id] = False
+        for attr in (
+            "cls_token_id",
+            "sep_token_id",
+            "pad_token_id",
+            "bos_token_id",
+            "eos_token_id",
+        ):
+            tok_id = getattr(model.config, attr, None)
+            if tok_id is not None and 0 <= tok_id < model.config.vocab_size:
+                valid_token_mask[tok_id] = False
         model.register_buffer("valid_token_mask", valid_token_mask, persistent=False)
         return model
 
