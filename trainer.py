@@ -357,13 +357,14 @@ def main():
     bge_m3_tokenizer = model_class.tokenizer
     bge_m3_model = model_class.model
 
-    student_tokenizer = AutoTokenizer.from_pretrained("models/ettin-encoder-17m")
+    student_tokenizer = AutoTokenizer.from_pretrained(
+        "models/ettin-encoder-17m", local_files_only=True
+    )
     student_model = ModernBertWithSparseHeadModel.from_pretrained(
-        "models/ettin-encoder-17m"
+        "models/ettin-encoder-17m", local_files_only=True
     )
 
     student_model.setup_for_training()
-
 
     # Convert to unique queries/passages + labels_per_query
     unique_queries, unique_passages, labels_per_query = (
