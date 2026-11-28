@@ -5,3 +5,4 @@ models
 .venv
 __pycache__
 output
+uv.lock
