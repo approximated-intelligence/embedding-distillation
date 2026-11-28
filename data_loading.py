@@ -5,9 +5,7 @@ from functools import wraps
 from datasets import (
     Dataset,
     DownloadConfig,
-    IterableDataset,
     concatenate_datasets,
-    interleave_datasets,
     load_dataset,
 )
 from huggingface_hub import hf_hub_download
@@ -151,10 +149,7 @@ def load_mmarco(split="train", lang="german", max_samples=None):
                     if max_samples is not None and count >= max_samples:
                         break
 
-    if max_samples is not None:
-        return Dataset.from_generator(gen)
-
-    return IterableDataset.from_generator(gen)
+    return Dataset.from_generator(gen)
 
 
 mmarco_languages = ["english", "german", "french"]
@@ -165,16 +160,7 @@ def load_mmarco_multilang(languages=mmarco_languages, split="train", max_samples
         load_mmarco(split=split, lang=lang, max_samples=max_samples)
         for lang in languages
     ]
-    if max_samples is not None:
-        return concatenate_datasets(datasets_per_lang)
-
-    n = len(datasets_per_lang)
-    return interleave_datasets(
-        datasets_per_lang,
-        probabilities=[1 / n] * n,
-        seed=42,
-        stopping_strategy="all_exhausted",
-    ).shuffle(seed=42, buffer_size=50_000)
+    return concatenate_datasets(datasets_per_lang).shuffle(seed=42)
 
 
 def make_cross_product_dataset(queries, passages):
