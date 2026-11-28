@@ -52,11 +52,15 @@ def encode_sparse_dicts(
         token_weights = {
             tokenizer.decode([int(tok_id)]): round(float(w), 6) for w, tok_id in pairs
         }
+        token_ids = {
+            tokenizer.decode([int(tok_id)]): int(tok_id) for _, tok_id in pairs
+        }
 
         results.append(
             {
                 "num_active": len(id_weights),
                 "tokens": token_weights,
+                "token_ids": token_ids,
                 "ids": id_weights,
             }
         )
@@ -141,8 +145,8 @@ def main() -> None:
 
     def _fmt_sparse(sparse_out: dict) -> str:
         toks = ", ".join(f"{t!r}:{w:.3f}" for t, w in sparse_out["tokens"].items())
-        ids = ", ".join(f"{i}:{w:.3f}" for i, w in sparse_out["ids"].items())
-        return f"  tokens ({sparse_out['num_active']}): {{{toks}}}\n  ids:         {{{ids}}}"
+        tids = ", ".join(f"{t!r}:{i}" for t, i in sparse_out["token_ids"].items())
+        return f"  tokens ({sparse_out['num_active']}): {{{toks}}}\n  token_ids:   {{{tids}}}"
 
     print("=== Queries ===")
     for idx, (text, sparse_out) in enumerate(zip(texts, query_outputs)):
