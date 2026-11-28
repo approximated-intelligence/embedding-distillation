@@ -352,7 +352,8 @@ def main():
         [load_germandpr(split="train"), load_germanquad(split="train")]
     ).shuffle(seed=42)
     mmarco_dataset = load_mmarco_multilang(split="train")
-    model_class = BGEM3FlagModel("models/bge-m3", pooling_method="mean")
+
+    model_class = BGEM3FlagModel("models/bge-m3", use_fp16=True)
     bge_m3_tokenizer = model_class.tokenizer
     bge_m3_model = model_class.model
 
