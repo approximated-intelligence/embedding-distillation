@@ -9,6 +9,7 @@ from datasets import (
     load_dataset,
 )
 from huggingface_hub import hf_hub_download
+from huggingface_hub.errors import LocalEntryNotFoundError
 
 
 def batch_expand_germanquad(batch):
@@ -78,12 +79,25 @@ def load_germandpr(split="train"):
 csv.field_size_limit(sys.maxsize)
 
 
+def _cached_download(filename: str) -> str:
+    try:
+        return hf_hub_download(
+            repo_id="unicamp-dl/mmarco",
+            filename=filename,
+            repo_type="dataset",
+            local_files_only=True,
+        )
+    except LocalEntryNotFoundError:
+        return hf_hub_download(
+            repo_id="unicamp-dl/mmarco",
+            filename=filename,
+            repo_type="dataset",
+            local_files_only=False,
+        )
+
+
 def _load_tsv_map(repo_path):
-    local_path = hf_hub_download(
-        repo_id="unicamp-dl/mmarco",
-        filename=repo_path,
-        repo_type="dataset",
-    )
+    local_path = _cached_download(repo_path)
     mapping = {}
     with open(local_path, "r", encoding="utf-8") as f:
         for row in csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
@@ -100,11 +114,7 @@ def load_mmarco(split="train", lang="german", max_samples=None):
     """
     collection = _load_tsv_map(f"data/google/collections/{lang}_collection.tsv")
     queries = _load_tsv_map(f"data/google/queries/train/{lang}_queries.train.tsv")
-    triples_path = hf_hub_download(
-        repo_id="unicamp-dl/mmarco",
-        filename="data/triples.train.ids.small.tsv",
-        repo_type="dataset",
-    )
+    triples_path = _cached_download("data/triples.train.ids.small.tsv")
 
     def gen():
         count = 0
