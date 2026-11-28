@@ -360,7 +360,6 @@ def main():
     warmup_dataset = concatenate_datasets(
         [load_germandpr(split="train"), load_germanquad(split="train")]
     ).shuffle(seed=42)
-    mmarco_dataset = load_mmarco_multilang(split="train")
 
     # model_class = BGEM3FlagModel("models/bge-m3", use_fp16=True)
     model_class = BGEM3FlagModel(
@@ -420,6 +419,20 @@ def main():
         # rerank_k=50
     )
 
+    common_trainer_kwargs = dict(
+        model=student_model,
+        data_collator=passthrough_collator,
+        model_tokenizer=student_tokenizer,
+        bge_m3_model=bge_m3_model,
+        bge_m3_tokenizer=bge_m3_tokenizer,
+        query_max_length=query_max_length,
+        query_pad_to=query_pad_to,
+        passage_max_length=passage_max_length,
+        passage_pad_to=passage_pad_to,
+        batch_size=batch_size,
+        callbacks=[recall_callback],
+    )
+
     warmup_args = TrainingArguments(
         output_dir="./checkpoints-warmup",
         num_train_epochs=1,
@@ -435,6 +448,13 @@ def main():
         dataloader_num_workers=0,
         report_to="none",
     )
+
+    warmup_trainer = AttachedPooledEmbedderTrainer(
+        args=warmup_args, train_dataset=warmup_dataset, **common_trainer_kwargs
+    )
+    warmup_trainer.train()
+
+    mmarco_dataset = load_mmarco_multilang(split="train")
 
     mmarco_args = TrainingArguments(
         output_dir="./checkpoints-mmarco",
@@ -452,23 +472,6 @@ def main():
         report_to="none",
     )
 
-    common_trainer_kwargs = dict(
-        model=student_model,
-        data_collator=passthrough_collator,
-        model_tokenizer=student_tokenizer,
-        bge_m3_model=bge_m3_model,
-        bge_m3_tokenizer=bge_m3_tokenizer,
-        query_max_length=query_max_length,
-        query_pad_to=query_pad_to,
-        passage_max_length=passage_max_length,
-        passage_pad_to=passage_pad_to,
-        batch_size=batch_size,
-        callbacks=[recall_callback],
-    )
-    warmup_trainer = AttachedPooledEmbedderTrainer(
-        args=warmup_args, train_dataset=warmup_dataset, **common_trainer_kwargs
-    )
-    warmup_trainer.train()
     mmarco_trainer = AttachedPooledEmbedderTrainer(
         args=mmarco_args, train_dataset=mmarco_dataset, **common_trainer_kwargs
     )
