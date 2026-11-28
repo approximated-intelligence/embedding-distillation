@@ -1,15 +1,16 @@
 import csv
 import sys
+from functools import wraps
 
 from datasets import (
     Dataset,
+    DownloadConfig,
     IterableDataset,
     concatenate_datasets,
     interleave_datasets,
     load_dataset,
 )
 from huggingface_hub import hf_hub_download
-from huggingface_hub.errors import LocalEntryNotFoundError
 
 
 def batch_expand_germanquad(batch):
@@ -56,14 +57,33 @@ def batch_expand_mmarco(batch):
     return {"query": list(queries), "passage": list(passages), "label": list(labels)}
 
 
+def offline_first(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            return fn(*args, local_files_only=True, **kwargs)
+        except Exception:
+            return fn(*args, local_files_only=False, **kwargs)
+
+    return wrapper
+
+
+@offline_first
+def _cached_load_dataset(path: str, local_files_only: bool = True, **kwargs):
+    return load_dataset(
+        path,
+        download_config=DownloadConfig(local_files_only=local_files_only),
+        **kwargs,
+    )
+
+
 def load_germanquad(split="train"):
     """
     Load GermanQuAD dataset and expand into query-passage-label format.
     """
-    ds = load_dataset(
+    ds = _cached_load_dataset(
         "deepset/germanquad", split=split, revision="refs/convert/parquet"
     )
-    # print(ds[0])
     return ds.map(batch_expand_germanquad, batched=True, remove_columns=ds.column_names)
 
 
@@ -71,29 +91,23 @@ def load_germandpr(split="train"):
     """
     Load German DPR dataset and expand into query-passage-label format.
     """
-    ds = load_dataset("deepset/germandpr", split=split, revision="refs/convert/parquet")
-    # print(ds[0])
+    ds = _cached_load_dataset(
+        "deepset/germandpr", split=split, revision="refs/convert/parquet"
+    )
     return ds.map(batch_expand_germandpr, batched=True, remove_columns=ds.column_names)
 
 
 csv.field_size_limit(sys.maxsize)
 
 
-def _cached_download(filename: str) -> str:
-    try:
-        return hf_hub_download(
-            repo_id="unicamp-dl/mmarco",
-            filename=filename,
-            repo_type="dataset",
-            local_files_only=True,
-        )
-    except LocalEntryNotFoundError:
-        return hf_hub_download(
-            repo_id="unicamp-dl/mmarco",
-            filename=filename,
-            repo_type="dataset",
-            local_files_only=False,
-        )
+@offline_first
+def _cached_download(filename: str, local_files_only: bool = True) -> str:
+    return hf_cached_download(
+        repo_id="unicamp-dl/mmarco",
+        filename=filename,
+        repo_type="dataset",
+        local_files_only=local_files_only,
+    )
 
 
 def _load_tsv_map(repo_path):
