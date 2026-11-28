@@ -1,26 +1,31 @@
 import os
 
-import torch
 import numpy as np
-
+import torch
+from datasets import concatenate_datasets
 from FlagEmbedding import BGEM3FlagModel
+from transformers import AutoTokenizer, Trainer, TrainerCallback, TrainingArguments
 
-from transformers import AutoTokenizer
-from transformers import Trainer
-from transformers import TrainingArguments
-from transformers import TrainerCallback
-
-from data_loading import load_germandpr
-from data_loading import load_germanquad
-from data_loading import passthrough_collator
-from metrics_support import benchmark_model
-from metrics_support import sglang_reranker_fn
-from metrics_support import prepare_germanquad_for_benchmark
-from model_definition import ModernBertWithActivationHeadModel
-from model_definition import ModernBertWithSparseHeadModel
-from model_support import batch_encode_attached
-from model_support import batch_encode_bge_m3
-from model_support import batch_encode_detached
+from data_loading import (
+    load_germandpr,
+    load_germanquad,
+    load_mmarco_multilang,
+    passthrough_collator,
+)
+from metrics_support import (
+    benchmark_model,
+    prepare_germanquad_for_benchmark,
+    sglang_reranker_fn,
+)
+from model_definition import (
+    ModernBertWithActivationHeadModel,
+    ModernBertWithSparseHeadModel,
+)
+from model_support import (
+    batch_encode_attached,
+    batch_encode_bge_m3,
+    batch_encode_detached,
+)
 
 
 class DetachedPooledEmbedderTrainer(Trainer):

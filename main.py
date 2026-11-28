@@ -1,15 +1,14 @@
 import torch
 from FlagEmbedding import BGEM3FlagModel
-from transformers import AutoModel
-from transformers import AutoTokenizer
-from transformers import TrainingArguments
+from transformers import AutoModel, AutoTokenizer, TrainingArguments
 
-from data_loading import load_germandpr
-from data_loading import load_germanquad
-from data_loading import make_cross_product_dataset
-from data_loading import passthrough_collator
-from model_support import batch_encode_bge_m3
-from model_support import batch_encode_detached
+from data_loading import (
+    load_germandpr,
+    load_germanquad,
+    make_cross_product_dataset,
+    passthrough_collator,
+)
+from model_support import batch_encode_bge_m3, batch_encode_detached
 from trainer import DetachedPooledEmbedderTrainer
 
 

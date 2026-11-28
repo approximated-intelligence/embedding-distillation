@@ -1,11 +1,13 @@
 import torch
 import torch.nn as nn
-from transformers import AutoConfig
-from transformers import AutoModel
-from transformers import AutoModelForMaskedLM
-from transformers import ModernBertConfig
-from transformers import ModernBertForMaskedLM
-from transformers import ModernBertModel
+from transformers import (
+    AutoConfig,
+    AutoModel,
+    AutoModelForMaskedLM,
+    ModernBertConfig,
+    ModernBertForMaskedLM,
+    ModernBertModel,
+)
 
 
 class ModernBertWithActivationHeadConfig(ModernBertConfig):
