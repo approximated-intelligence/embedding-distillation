@@ -158,6 +158,8 @@ class ModernBertWithSparseHeadModel(ModernBertForMaskedLM):
         for p in self.activation_head.parameters():
             p.requires_grad = True
 
+        if self.activation_head.bias is not None:
+            nn.init.constant_(self.activation_head.bias, 1.0)
         return self
 
     def forward(self, input_ids, attention_mask, **kwargs):
