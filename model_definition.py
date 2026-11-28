@@ -130,20 +130,6 @@ class ModernBertWithSparseHeadModel(ModernBertForMaskedLM):
 
         # HF weight init for new layers
         self.post_init()
-        valid_token_mask = torch.ones(config.vocab_size, dtype=torch.bool)
-        for attr in (
-            "cls_token_id",
-            "sep_token_id",
-            "pad_token_id",
-            "unk_token_id",
-            "mask_token_id",
-            "bos_token_id",
-            "eos_token_id",
-        ):
-            tok_id = getattr(config, attr, None)
-            if tok_id is not None and 0 <= tok_id < config.vocab_size:
-                valid_token_mask[tok_id] = False
-        self.register_buffer("valid_token_mask", valid_token_mask, persistent=False)
 
     def setup_for_training(self):
         # Freeze original layers
@@ -176,7 +162,7 @@ class ModernBertWithSparseHeadModel(ModernBertForMaskedLM):
                 dtype=hidden.dtype,
                 device=hidden.device,
             )
-            token_mask = attention_mask
+            token_mask = attention_mask * self.valid_token_mask[input_ids]
             embeddings = embeddings.scatter_reduce_(
                 dim=1,
                 index=input_ids,
@@ -209,9 +195,28 @@ class ModernBertWithSparseHeadModel(ModernBertForMaskedLM):
     @classmethod
     def from_pretrained(cls, pretrained_model_name_or_path, **kwargs):
         # Trick: call superclass implementation, but force `cls`
-        return ModernBertModel.from_pretrained.__func__(
+        model = ModernBertModel.from_pretrained.__func__(
             cls, pretrained_model_name_or_path, **kwargs
         )
+        valid_token_mask = torch.ones(
+            model.config.vocab_size,
+            dtype=torch.bool,
+            device=model.activation_head.weight.device,
+        )
+        for attr in (
+            "cls_token_id",
+            "sep_token_id",
+            "pad_token_id",
+            "unk_token_id",
+            "mask_token_id",
+            "bos_token_id",
+            "eos_token_id",
+        ):
+            tok_id = getattr(model.config, attr, None)
+            if tok_id is not None and 0 <= tok_id < model.config.vocab_size:
+                valid_token_mask[tok_id] = False
+        model.register_buffer("valid_token_mask", valid_token_mask, persistent=False)
+        return model
 
 
 AutoConfig.register("modern-bert-with-sparse-head", ModernBertWithSparseHeadConfig)
