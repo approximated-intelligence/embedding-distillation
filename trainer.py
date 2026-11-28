@@ -123,7 +123,9 @@ class DetachedPooledEmbedderTrainer(Trainer):
             sim_teacher = query_teacher_emb @ passage_teacher_emb.transpose(-2, -1)
 
             # Z-score normalization
-            sim_teacher = (sim_teacher - sim_teacher.mean()) / sim_teacher.std().clamp(min=1e-6)
+            sim_teacher = (sim_teacher - sim_teacher.mean()) / sim_teacher.std().clamp(
+                min=1e-6
+            )
 
         # Student embeddings
         query_student_emb = batch_encode_detached(
@@ -153,7 +155,9 @@ class DetachedPooledEmbedderTrainer(Trainer):
         sim_student = query_student_emb @ passage_student_emb.transpose(-2, -1)
 
         # Z-score normalization
-        sim_student = (sim_student - sim_student.mean()) / sim_student.std().clamp(min=1e-6)
+        sim_student = (sim_student - sim_student.mean()) / sim_student.std().clamp(
+            min=1e-6
+        )
 
         # MSE loss
         loss = torch.nn.functional.mse_loss(sim_student, sim_teacher)
@@ -223,7 +227,9 @@ class AttachedPooledEmbedderTrainer(Trainer):
             sim_teacher = query_teacher_emb @ passage_teacher_emb.transpose(-2, -1)
 
             # Z-score normalization
-            sim_teacher = (sim_teacher - sim_teacher.mean()) / sim_teacher.std().clamp(min=1e-6)
+            sim_teacher = (sim_teacher - sim_teacher.mean()) / sim_teacher.std().clamp(
+                min=1e-6
+            )
 
         # Student embeddings
         query_student_emb = batch_encode_attached(
@@ -251,7 +257,9 @@ class AttachedPooledEmbedderTrainer(Trainer):
         sim_student = query_student_emb @ passage_student_emb.transpose(-2, -1)
 
         # Z-score normalization
-        sim_student = (sim_student - sim_student.mean()) / sim_student.std().clamp(min=1e-6)
+        sim_student = (sim_student - sim_student.mean()) / sim_student.std().clamp(
+            min=1e-6
+        )
 
         # MSE loss
         loss = torch.nn.functional.mse_loss(sim_student, sim_teacher)
