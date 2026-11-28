@@ -222,3 +222,54 @@ AutoModel.register(ModernBertWithSparseHeadConfig, ModernBertWithSparseHeadModel
 AutoModelForMaskedLM.register(
     ModernBertWithSparseHeadConfig, ModernBertWithSparseHeadModel
 )
+
+
+class ModernBertWithSparseAndSpamHeadConfig(ModernBertWithSparseHeadConfig):
+    model_type = "modern-bert-with-sparse-and-spam-head"
+
+
+class ModernBertWithSparseAndSpamHeadModel(ModernBertWithSparseHeadModel):
+    config_class = ModernBertWithSparseAndSpamHeadConfig
+
+    def __init__(self, config: ModernBertConfig):
+        if not isinstance(config, ModernBertWithSparseAndSpamHeadConfig):
+            config = ModernBertWithSparseAndSpamHeadConfig.from_dict(config.to_dict())
+
+        super().__init__(config)
+
+        self.spam_head = nn.Linear(
+            config.vocab_size,
+            1,
+            bias=True,
+            device=self.activation_head.weight.device,
+        )
+
+        self.post_init()
+
+    def setup_for_spam_training(self):
+        for p in self.parameters():
+            p.requires_grad = False
+        for p in self.spam_head.parameters():
+            p.requires_grad = True
+        return self
+
+    def forward(self, input_ids, attention_mask, **kwargs):
+        out = super().forward(
+            input_ids=input_ids, attention_mask=attention_mask, **kwargs
+        )
+        spam_logits = self.spam_head(out["embeddings"]).squeeze(-1)
+        return {
+            "embeddings": out["embeddings"],
+            "spam_logits": spam_logits,
+        }
+
+
+AutoConfig.register(
+    "modern-bert-with-sparse-and-spam-head", ModernBertWithSparseAndSpamHeadConfig
+)
+AutoModel.register(
+    ModernBertWithSparseAndSpamHeadConfig, ModernBertWithSparseAndSpamHeadModel
+)
+AutoModelForMaskedLM.register(
+    ModernBertWithSparseAndSpamHeadConfig, ModernBertWithSparseAndSpamHeadModel
+)
