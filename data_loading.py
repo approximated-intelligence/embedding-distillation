@@ -119,7 +119,9 @@ def load_mmarco(split="train", lang="german", max_samples=None):
     def gen():
         count = 0
         with open(triples_path, "r", encoding="utf-8") as f:
-            for qid, pos_id, neg_id in csv.reader(f, delimiter="\t"):
+            for qid, pos_id, neg_id in csv.reader(
+                f, delimiter="\t", quoting=csv.QUOTE_NONE
+            ):
                 if qid in queries and pos_id in collection and neg_id in collection:
                     yield {
                         "query": queries[qid],
