@@ -454,10 +454,10 @@ class CustomPoolingModel(ModernBertForMaskedLM):
 
 ## Requirements
 
-- Python 3.13+
+- Python 3.14+
 - PyTorch 2.8+
 - Transformers 4.20+
-- Datasets <4.0
+- Datasets >=4.0
 - FlagEmbedding 1.3.5+
 - uv (package manager)
 
