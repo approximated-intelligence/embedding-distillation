@@ -222,4 +222,3 @@ AutoModel.register(ModernBertWithSparseHeadConfig, ModernBertWithSparseHeadModel
 AutoModelForMaskedLM.register(
     ModernBertWithSparseHeadConfig, ModernBertWithSparseHeadModel
 )
-

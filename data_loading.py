@@ -2,9 +2,8 @@ import csv
 import sys
 from functools import wraps
 
-from huggingface_hub import hf_hub_download
-
 from datasets import Dataset, DownloadConfig, concatenate_datasets, load_dataset
+from huggingface_hub import hf_hub_download
 
 
 def batch_expand_germanquad(batch):
