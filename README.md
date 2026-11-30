@@ -36,7 +36,7 @@ git clone <repository-url>
 cd embedding-distillation
 
 # Install dependencies (requires uv)
-uv sync
+uv sync --extra cuda  # or: uv sync --extra cpu
 ```
 
 ## Architecture
@@ -99,7 +99,7 @@ trainer.train()
 
 ```bash
 # 1. Distill sparse embeddings from BGE-M3 (warmup & multilingual mMARCO)
-uv run python train_sparse.py --batch-size 32 --grad-accum 1
+uv run --extra cuda python train_sparse.py --batch-size 32 --grad-accum 1
 
 # 2. Train spam classifier directly on local Maildir folders (not needing a GPU on mail host)
 uv run --extra cpu python train_spam.py \
@@ -125,7 +125,7 @@ ssh -J user@jump-host user@mail-host \
     --model ./checkpoints-mmarco/checkpoint-100000 \
     --ham ./maildir/ham --spam ./maildir/spam --limit 20000 \
     --max-length 2048 --batch-size 32 --manifest ./manifest.tsv" \
-  | uv run python train_spam_stdin.py \
+  | uv run --extra cuda python train_spam_stdin.py \
     --model ./checkpoints-mmarco/checkpoint-100000 \
     --epochs 5 --batch-size 64 --grad-accum 4 --lr 5e-3 \
     --output-dir ./checkpoints-spam \
@@ -137,7 +137,7 @@ ssh -J user@jump-host user@mail-host \
   --ham ./maildir/ham --spam ./maildir/spam --limit 20000 \
   --max-length 2048 --batch-size 32 --manifest ./manifest.tsv \
   | ssh -J user2@jump-host2 user@gpu-host \
-    "cd /path/to/repo && uv run python train_spam_stdin.py \
+    "cd /path/to/repo && uv run --extra cuda python train_spam_stdin.py \
       --model ./checkpoints-mmarco/checkpoint-100000 \
       --epochs 5 --batch-size 64 --grad-accum 4 --lr 5e-3 \
       --output-dir ./checkpoints-spam" \
@@ -150,7 +150,7 @@ ssh -J user@jump-host user@mail-host \
     --ham ./maildir/ham --spam ./maildir/spam --limit 20000 \
     --max-length 2048 --batch-size 32 --manifest ./manifest.tsv" \
   | ssh -J user2@jump-host2 user@gpu-host \
-    "cd /path/to/repo && uv run python train_spam_stdin.py \
+    "cd /path/to/repo && uv run --extra cuda python train_spam_stdin.py \
       --model ./checkpoints-mmarco/checkpoint-100000 \
       --epochs 5 --batch-size 64 --grad-accum 4 --lr 5e-3 \
       --output-dir ./checkpoints-spam" \
