@@ -465,6 +465,7 @@ def main():
         remove_unused_columns=False,
         dataloader_num_workers=0,
         report_to="none",
+        gradient_accumulation_steps=cli_args.grad_accum,
     )
 
     warmup_trainer = AttachedPooledEmbedderTrainer(
@@ -488,6 +489,7 @@ def main():
         remove_unused_columns=False,
         dataloader_num_workers=0,
         report_to="none",
+        gradient_accumulation_steps=cli_args.grad_accum,
     )
 
     mmarco_trainer = AttachedPooledEmbedderTrainer(
