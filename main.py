@@ -57,9 +57,9 @@ def main():
         pooling_method="mean",  # "last" "cls"
         # use_fp16=True,  # Setting use_fp16 to True speeds up computation with a slight performance degradation
     )
-    assert bge_m3_tokenizer.is_fast, "Expected fast tokenizer for bge-m3"
 
     bge_m3_tokenizer = model_class.tokenizer
+    assert bge_m3_tokenizer.is_fast, "Expected fast tokenizer for bge-m3"
     bge_m3_model = model_class.model
 
     ettin_tokenizer = AutoTokenizer.from_pretrained(
