@@ -1,3 +1,4 @@
+import argparse
 import os
 
 os.environ["HF_HUB_OFFLINE"] = "1"
@@ -342,11 +343,23 @@ class RecallEvaluationCallback(TrainerCallback):
 
 
 def main():
+    parser = argparse.ArgumentParser(
+        description="Distill sparse/pooled embeddings from BGE-M3."
+    )
+    parser.add_argument(
+        "--batch-size", type=int, default=32, help="Per-device batch size"
+    )
+    parser.add_argument(
+        "--grad-accum", type=int, default=1, help="Gradient accumulation steps"
+    )
+    cli_args = parser.parse_args()
+    assert cli_args.batch_size >= 1, "--batch-size must be >= 1"
+    assert cli_args.grad_accum >= 1, "--grad-accum must be >= 1"
     query_max_length = 512
     query_pad_to = 16
     passage_max_length = 2048
     passage_pad_to = 64
-    batch_size = 32
+    batch_size = cli_args.batch_size
     dropout = 0.1
     learning_rate = 2e-4
     evaluate_at_k = [1, 5, 10, 20, 50]
