@@ -15,19 +15,16 @@ This project implements knowledge distillation where smaller student models lear
 - **Distillation Target**: Similarity matrices between query-passage pairs using MSE loss
 - **Pooling Strategies**: Dense attention-based pooling and sparse vocabulary-based pooling
 - **Evaluation**: Comprehensive recall@k metrics with optional reranking
-
 ## Features
 
 - **Knowledge Distillation**: Transfer similarity patterns from BGE-M3 to compact models
 - **Dual Pooling Architectures**: 
   - `ModernBertWithActivationHeadModel`: Dense attention-weighted pooling
   - `ModernBertWithSparseHeadModel`: Sparse vocabulary-based representations
-  - `ModernBertWithSparseAndSpamHeadModel`: Sparse pooling + linear spam classifier head
 - **Multi-Dataset Support**: GermanQuAD, GermanDPR, and mMARCO datasets
 - **Advanced Evaluation**: Recall@k metrics with SGLang reranker integration
 - **Efficient Training**: Frozen backbone with trainable pooling heads only
 - **Production Ready**: Proper model saving/loading and HuggingFace integration
-
 ## Installation
 
 ```bash
@@ -38,25 +35,21 @@ cd embedding-distillation
 # Install dependencies (requires uv)
 uv sync --extra cuda  # or: uv sync --extra cpu
 ```
-
 ## Architecture
 
 ### Dense Pooling Model (`ModernBertWithActivationHeadModel`)
 ```
 Input → Tokenizer → ModernBert (frozen) → Activation Head → Attention-Weighted Pooling → Dense Embedding
 ```
-
 ### Sparse Pooling Model (`ModernBertWithSparseHeadModel`)
 ```
 Input → Tokenizer → ModernBert (frozen) → Activation Head → Vocabulary Scatter → Sparse Embedding
 ```
-
 ### Training Pipeline
 1. **Teacher Forward**: Generate sparse embeddings using BGE-M3
 2. **Student Forward**: Generate embeddings using student model + pooling head
 3. **Similarity Computation**: Calculate cosine similarities between query-passage pairs
 4. **Loss Calculation**: MSE loss between Z-score normalized similarity matrices
-
 ## Quick Start
 
 ### Basic Training
@@ -96,82 +89,15 @@ trainer = AttachedPooledEmbedderTrainer(
 
 trainer.train()
 ```
-
 ### CLI Training & Checkpoint Inspection
 
 ```bash
 # 1. Distill sparse embeddings from BGE-M3 (warmup & multilingual mMARCO)
 uv run --extra cuda python train_sparse.py --batch-size 32 --grad-accum 1
 
-# 2. Train spam classifier directly on local Maildir folders (not needing a GPU on mail host)
-uv run --extra cpu python train_spam.py \
-  --model ./checkpoints-mmarco/checkpoint-100000 \
-  --ham ./maildir/ham --spam ./maildir/spam \
-  --epochs 3 --batch-size 32 --grad-accum 1 --lr 5e-3 \
-  --output-dir ./checkpoints-spam
-
-# 3. Inspect sparse token weights or evaluate a spam checkpoint (not needing a GPU on host)
+# 2. Inspect sparse token weights (not needing a GPU on host)
 PYTHONPATH=. uv run --extra cpu python tools/inspect_sparse_checkpoint.py ./checkpoints-mmarco/checkpoint-100000
-PYTHONPATH=. uv run --extra cpu python tools/inspect_spam_checkpoint.py ./checkpoints-spam/checkpoint-450 \
-  --ham ./maildir/eval_ham --spam ./maildir/eval_spam
 ```
-
-### Split-Host Streaming Spam Training (via Jump Host)
-
-Stream anonymous `SPSF` sparse records from a CPU mail host to a GPU training host without raw email text leaving the mail server:
-
-```bash
-# Option A: Pull from mail host to GPU host locally
-ssh -J user@jump-host user@mail-host \
-  "cd /path/to/repo && ./tools/run_opt.sh uv run --extra cpu python encode_sparse_stdout.py \
-    --model ./checkpoints-mmarco/checkpoint-100000 \
-    --ham ./maildir/ham --spam ./maildir/spam --limit 20000 \
-    --max-length 2048 --batch-size 32 --manifest ./manifest.tsv" \
-  | uv run --extra cuda python train_spam_stdin.py \
-    --model ./checkpoints-mmarco/checkpoint-100000 \
-    --epochs 5 --batch-size 64 --grad-accum 4 --lr 5e-3 \
-    --output-dir ./checkpoints-spam \
-  | tee train.log
-
-# Option B: Push from mail host locally to remote GPU host
-./tools/run_opt.sh uv run --extra cpu python encode_sparse_stdout.py \
-  --model ./checkpoints-mmarco/checkpoint-100000 \
-  --ham ./maildir/ham --spam ./maildir/spam --limit 20000 \
-  --max-length 2048 --batch-size 32 --manifest ./manifest.tsv \
-  | ssh -J user2@jump-host2 user@gpu-host \
-    "cd /path/to/repo && uv run --extra cuda python train_spam_stdin.py \
-      --model ./checkpoints-mmarco/checkpoint-100000 \
-      --epochs 5 --batch-size 64 --grad-accum 4 --lr 5e-3 \
-      --output-dir ./checkpoints-spam" \
-  | tee train.log
-
-# Option C: Orchestrate both remotely from a third host (mail host to GPU host)
-ssh -J user@jump-host user@mail-host \
-  "cd /path/to/repo && ./tools/run_opt.sh uv run --extra cpu python encode_sparse_stdout.py \
-    --model ./checkpoints-mmarco/checkpoint-100000 \
-    --ham ./maildir/ham --spam ./maildir/spam --limit 20000 \
-    --max-length 2048 --batch-size 32 --manifest ./manifest.tsv" \
-  | ssh -J user2@jump-host2 user@gpu-host \
-    "cd /path/to/repo && uv run --extra cuda python train_spam_stdin.py \
-      --model ./checkpoints-mmarco/checkpoint-100000 \
-      --epochs 5 --batch-size 64 --grad-accum 4 --lr 5e-3 \
-      --output-dir ./checkpoints-spam" \
-  | tee train.log
-```
-
-#### Resolving Misclassified Samples Locally (`tools/local_resolver.py`)
-
-`train_spam_stdin.py` logs repeatedly misclassified records by anonymous `sample#<idx>`. On the mail host, resolve those indices back to local file paths and `Message-ID`s using either the `--manifest` TSV or identical Maildir sampling flags (`--ham`, `--spam`, `--limit` with `seed=42`):
-
-```bash
-# Using the manifest written during encoding (recommended)
-PYTHONPATH=. uv run --extra cpu python tools/local_resolver.py --manifest ./manifest.tsv train.log
-
-# Or deterministically re-sampling the same Maildir directories without a manifest
-PYTHONPATH=. uv run --extra cpu python tools/local_resolver.py \
-  --ham ./maildir/ham --spam ./maildir/spam --limit 20000 train.log
-```
-
 ### Evaluation with Recall@k
 
 ```python
@@ -197,7 +123,6 @@ recalls = benchmark_model(
 
 print("Recall@k results:", recalls)
 ```
-
 ## Model Architectures
 
 ### Dense Attention Pooling
@@ -215,7 +140,6 @@ model.setup_for_training()  # Freezes backbone, enables pooling head training
 - Apply ReLU activation to scores
 - Weighted sum of hidden states using attention mask
 - Normalize by sequence length
-
 ### Sparse Vocabulary Pooling
 
 ```python
@@ -231,7 +155,6 @@ model.setup_for_training()
 - Scatter scores to vocabulary dimensions based on input token IDs
 - Use `scatter_reduce` with "amax" to handle token repetitions
 - Output: `[batch_size, vocab_size]` sparse embeddings
-
 ## Dataset Support
 
 ### Supported Datasets
@@ -241,7 +164,6 @@ model.setup_for_training()
 | GermanQuAD | German | QA | Question-context pairs (all positive) |
 | GermanDPR | German | Retrieval | Query with positive/negative/hard negative contexts |
 | mMARCO | Multilingual | Retrieval | Query-positive-negative triplets |
-
 ### Data Processing Pipeline
 
 All datasets are normalized to:
@@ -252,7 +174,6 @@ All datasets are normalized to:
     "label": 1,  # 1 for relevant, 0 for irrelevant
 }
 ```
-
 ### Loading Examples
 
 ```python
@@ -265,7 +186,6 @@ eval_data = load_germanquad(split="test")
 # Multilingual combination
 multilang_data = load_mmarco_multilang(languages=["english", "german", "french"])
 ```
-
 ## Training Strategies
 
 ### Detached Training (Legacy)
@@ -280,7 +200,6 @@ trainer = DetachedPooledEmbedderTrainer(
     # ... other params
 )
 ```
-
 ### Attached Training (Recommended)
 
 ```python
@@ -292,7 +211,6 @@ trainer = AttachedPooledEmbedderTrainer(
     # ... other params
 )
 ```
-
 ## Evaluation Framework
 
 ### Recall@k Metrics
@@ -319,7 +237,6 @@ recalls_reranked = benchmark_model(
     rerank_k=50,
 )
 ```
-
 ### Training with Evaluation Callback
 
 ```python
@@ -339,7 +256,6 @@ trainer = AttachedPooledEmbedderTrainer(
     callbacks=[callback]
 )
 ```
-
 ## Configuration
 
 ### Training Parameters
@@ -353,7 +269,6 @@ trainer = AttachedPooledEmbedderTrainer(
 | `batch_size` | 32 | Encoding batch size |
 | `learning_rate` | 2e-4 | Learning rate for pooling head |
 | `num_train_epochs` | 2 | Number of training epochs |
-
 ### Model Configuration
 
 ```python
@@ -368,7 +283,6 @@ teacher = BGEM3FlagModel(
 student = ModernBertWithActivationHeadModel.from_pretrained("models/ettin-encoder-17m")
 student.setup_for_training()  # Freeze backbone, enable head training
 ```
-
 ## File Structure
 
 ```
@@ -377,10 +291,7 @@ student.setup_for_training()  # Freeze backbone, enable head training
 ├── model_support.py        # Encoding utilities for different model types
 ├── metrics_support.py      # Evaluation metrics and benchmarking
 ├── train_sparse.py         # Two-stage sparse distillation trainer & callbacks
-├── train_spam.py           # Direct Maildir spam head training & normalization
-├── encode_sparse_stdout.py # CPU sparse encoder emitting binary SPSF stream
-├── train_spam_stdin.py     # Streaming HF Trainer consuming SPSF records
-├── tools/                  # Checkpoint inspection, local resolver & run_opt.sh
+├── tools/                  # Checkpoint inspection & run_opt.sh
 ├── pyproject.toml          # Dependencies and project config
 └── README.md               # This file
 ```
@@ -391,9 +302,7 @@ student.setup_for_training()  # Freeze backbone, enable head training
 - **`model_definition.py`**: HuggingFace-compatible model classes with custom pooling
 - **`model_support.py`**: Composable encoding functions for different model architectures
 - **`train_sparse.py`**: Sparse distillation trainer and `RecallEvaluationCallback`
-- **`train_spam.py` / `train_spam_stdin.py` / `encode_sparse_stdout.py`**: Direct and split-host streaming spam head training
 - **`metrics_support.py`**: Evaluation pipeline with recall@k and reranking support
-
 ## Loss Function
 
 Z-score normalized similarity matching:
@@ -410,7 +319,6 @@ sim_student = (sim_student - sim_student.mean()) / sim_student.std()
 # MSE loss on normalized similarities
 loss = F.mse_loss(sim_student, sim_teacher)
 ```
-
 ## Advanced Features
 
 ### SGLang Reranker Integration
@@ -426,7 +334,6 @@ reranked_indices = sglang_reranker_fn(
     model="BAAI/bge-reranker-v2-m3",
 )
 ```
-
 ### Custom Model Extensions
 
 ```python
@@ -449,7 +356,6 @@ class CustomPoolingModel(ModernBertForMaskedLM):
             p.requires_grad = True
         return self
 ```
-
 ## Performance Optimization
 
 1. **Mixed Precision**: Enable `use_fp16=True` for BGE-M3
@@ -457,7 +363,6 @@ class CustomPoolingModel(ModernBertForMaskedLM):
 3. **Frozen Backbone**: Only train pooling heads to reduce memory usage
 4. **Batch Processing**: Adjust batch size based on GPU memory
 5. **Fast Math**: Use `torch.set_float32_matmul_precision("high")`
-
 ## Requirements
 
 - Python 3.14+
@@ -466,7 +371,6 @@ class CustomPoolingModel(ModernBertForMaskedLM):
 - Datasets >=4.0
 - FlagEmbedding 1.3.5+
 - uv (package manager)
-
 ## Citation
 
 If you use this framework in your research, please cite:
@@ -479,11 +383,9 @@ If you use this framework in your research, please cite:
   url={https://github.com/approximated-intelligence/embedding-distillation}
 }
 ```
-
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE.md) file for details.
-
 ## Contributing
 
 1. Fork the repository
@@ -491,7 +393,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE.md) f
 3. Commit your changes (`git commit -m 'Add amazing feature'`)
 4. Push to the branch (`git push origin feature/amazing-feature`)
 5. Open a Pull Request
-
 ## Acknowledgments
 
 - [BGE-M3](https://github.com/FlagOpen/FlagEmbedding) for the teacher model and sparse embeddings
