@@ -374,11 +374,12 @@ def main():
     )
 
     bge_m3_tokenizer = model_class.tokenizer
+    assert bge_m3_tokenizer.is_fast, "Expected fast tokenizer for bge-m3"
     bge_m3_model = model_class.model
     bge_m3_model.to(device)
 
     student_tokenizer = AutoTokenizer.from_pretrained(
-        "models/ettin-encoder-17m", local_files_only=True
+        "models/ettin-encoder-17m", local_files_only=True, use_fast=True
     )
     student_model = ModernBertWithSparseHeadModel.from_pretrained(
         "models/ettin-encoder-17m", local_files_only=True

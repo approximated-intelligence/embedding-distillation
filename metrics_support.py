@@ -358,7 +358,7 @@ def main():
     # Step 3: Load evaluation model
     # -------------------------------
     eval_model_name = "models/ettin-encoder-17m"
-    tokenizer = AutoTokenizer.from_pretrained(eval_model_name)
+    tokenizer = AutoTokenizer.from_pretrained(eval_model_name, use_fast=True)
     model = ModernBertWithActivationHeadModel.from_pretrained(eval_model_name)
     model.eval()
     model.to(device)

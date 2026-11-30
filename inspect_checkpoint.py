@@ -120,7 +120,9 @@ def main() -> None:
     ]
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    tokenizer = AutoTokenizer.from_pretrained(args.tokenizer, local_files_only=True)
+    tokenizer = AutoTokenizer.from_pretrained(
+        args.tokenizer, local_files_only=True, use_fast=True
+    )
     model = ModernBertWithSparseHeadModel.from_pretrained(
         args.checkpoint, local_files_only=True
     ).to(device)
