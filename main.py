@@ -61,11 +61,13 @@ def main():
     bge_m3_tokenizer = model_class.tokenizer
     assert bge_m3_tokenizer.is_fast, "Expected fast tokenizer for bge-m3"
     bge_m3_model = model_class.model
+    bge_m3_model.to(device)
 
     ettin_tokenizer = AutoTokenizer.from_pretrained(
         "models/ettin-encoder-32m", use_fast=True
     )
     ettin_model = AutoModel.from_pretrained("models/ettin-encoder-32m")
+    ettin_model.to(device)
 
     # get hidden dim from parent model config
     hidden_dim = ettin_model.config.hidden_size
