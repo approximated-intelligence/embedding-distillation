@@ -69,7 +69,9 @@ from transformers import TrainingArguments
 import torch
 
 # Load models
-student_model = ModernBertWithActivationHeadModel.from_pretrained("models/ettin-encoder-17m")
+student_model = ModernBertWithActivationHeadModel.from_pretrained(
+    "models/ettin-encoder-17m"
+)
 student_model.setup_for_training()
 
 # Training setup
@@ -178,7 +180,9 @@ from data_loading import load_germanquad
 
 # Prepare evaluation data
 eval_dataset = load_germanquad(split="test")
-unique_queries, unique_passages, labels_per_query = prepare_germanquad_for_benchmark(eval_dataset)
+unique_queries, unique_passages, labels_per_query = prepare_germanquad_for_benchmark(
+    eval_dataset
+)
 
 # Benchmark model
 recalls = benchmark_model(
@@ -188,7 +192,7 @@ recalls = benchmark_model(
     eval_passages=unique_passages,
     labels_per_query=labels_per_query,
     k_values=[1, 5, 10, 20, 50],
-    batch_size=32
+    batch_size=32,
 )
 
 print("Recall@k results:", recalls)
@@ -245,7 +249,7 @@ All datasets are normalized to:
 {
     "query": "What is machine learning?",
     "passage": "Machine learning is a subset of...",
-    "label": 1  # 1 for relevant, 0 for irrelevant
+    "label": 1,  # 1 for relevant, 0 for irrelevant
 }
 ```
 
@@ -303,14 +307,16 @@ recalls = benchmark_model(
     eval_queries=queries,
     eval_passages=passages,
     labels_per_query=labels,
-    k_values=[1, 5, 10, 20, 50, 100]
+    k_values=[1, 5, 10, 20, 50, 100],
 )
 
 # With reranking
 recalls_reranked = benchmark_model(
     # ... same params ...
-    rerank_fn=lambda q, p: sglang_reranker_fn(q, p, base_url="http://localhost:30000/v1"),
-    rerank_k=50
+    rerank_fn=lambda q, p: sglang_reranker_fn(
+        q, p, base_url="http://localhost:30000/v1"
+    ),
+    rerank_k=50,
 )
 ```
 
@@ -325,7 +331,7 @@ callback = RecallEvaluationCallback(
     eval_passages=eval_passages,
     labels_per_query=labels_per_query,
     k_values=[1, 5, 10, 20, 50],
-    batch_size=32
+    batch_size=32,
 )
 
 trainer = AttachedPooledEmbedderTrainer(
@@ -358,7 +364,7 @@ teacher = BGEM3FlagModel(
     # use_fp16=True  # Optional for speed
 )
 
-# Student model setup  
+# Student model setup
 student = ModernBertWithActivationHeadModel.from_pretrained("models/ettin-encoder-17m")
 student.setup_for_training()  # Freeze backbone, enable head training
 ```
@@ -398,7 +404,7 @@ sim_teacher = query_teacher_emb @ passage_teacher_emb.T
 sim_teacher = (sim_teacher - sim_teacher.mean()) / sim_teacher.std()
 
 # Student similarities (trainable pooling head)
-sim_student = query_student_emb @ passage_student_emb.T  
+sim_student = query_student_emb @ passage_student_emb.T
 sim_student = (sim_student - sim_student.mean()) / sim_student.std()
 
 # MSE loss on normalized similarities
@@ -417,7 +423,7 @@ reranked_indices = sglang_reranker_fn(
     queries=["query1", "query2"],
     top_k_passages=[["passage1", "passage2"], ["passage3", "passage4"]],
     base_url="http://localhost:30000/v1",
-    model="BAAI/bge-reranker-v2-m3"
+    model="BAAI/bge-reranker-v2-m3",
 )
 ```
 
@@ -432,7 +438,7 @@ class CustomPoolingModel(ModernBertForMaskedLM):
             nn.Linear(config.hidden_size, 2 * config.hidden_size),
             nn.ReLU(),
             nn.Dropout(config.hidden_dropout_prob),
-            nn.Linear(2 * config.hidden_size, 1)
+            nn.Linear(2 * config.hidden_size, 1),
         )
 
     def setup_for_training(self):

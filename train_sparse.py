@@ -3,7 +3,6 @@ import os
 
 os.environ["HF_HUB_OFFLINE"] = "1"
 
-import numpy as np
 import torch
 from FlagEmbedding import BGEM3FlagModel
 from transformers import AutoTokenizer, Trainer, TrainerCallback, TrainingArguments
@@ -18,10 +17,8 @@ from datasets import concatenate_datasets
 from metrics_support import (
     benchmark_model,
     prepare_germanquad_for_benchmark,
-    sglang_reranker_fn,
 )
 from model_definition import (
-    ModernBertWithActivationHeadModel,
     ModernBertWithSparseHeadModel,
 )
 from model_support import (

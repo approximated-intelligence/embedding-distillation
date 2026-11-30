@@ -7,7 +7,6 @@ import os
 os.environ["HF_HUB_OFFLINE"] = "1"
 
 import argparse
-import json
 
 import torch
 from transformers import AutoTokenizer
