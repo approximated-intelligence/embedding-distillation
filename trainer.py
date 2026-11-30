@@ -331,14 +331,14 @@ class RecallEvaluationCallback(TrainerCallback):
         if was_training:
             model.train()
 
-        print("Recall:", end="")
+        print("Recall:", end="", flush=True)
         # Log results safely
         for k, recall_val in recalls.items():
             state.log_history.append(
                 {"eval_recall@{}".format(k): recall_val, "step": state.global_step}
             )
-            print(f" @{k}:{recall_val:.2f}", end="")
-        print("")
+            print(f" @{k}:{recall_val:.2f}", end="", flush=True)
+        print("", flush=True)
 
 
 def main():
@@ -406,11 +406,11 @@ def main():
         # rerank_k=50
     )
 
-    print("Initial Recall:", end="")
+    print("Initial Recall:", end="", flush=True)
     # Log results safely
     for k, recall_val in recalls.items():
-        print(f" @{k}:{recall_val:.2f}", end="")
-    print(".")
+        print(f" @{k}:{recall_val:.2f}", end="", flush=True)
+    print(".", flush=True)
 
     # Instantiate callback
     recall_callback = RecallEvaluationCallback(
