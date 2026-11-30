@@ -334,11 +334,11 @@ def main():
         queries, top_k_passages_per_query, base_url=base_url
     )
     for q, r in zip(queries, reranked_results):
-        print(f"\nQuery: {q}")
-        print("Reranked indices:", r)
-        print("Passages in order:")
+        print(f"\nQuery: {q}", flush=True)
+        print("Reranked indices:", r, flush=True)
+        print("Passages in order:", flush=True)
         for idx in r:
-            print(f"  - {top_k_passages_per_query[queries.index(q)][idx]}")
+            print(f"  - {top_k_passages_per_query[queries.index(q)][idx]}", flush=True)
 
     # -------------------------------
     # Step 2: Convert to long-format dataset for benchmarking
@@ -379,9 +379,9 @@ def main():
     # -------------------------------
     # Step 4a: Print results
     # -------------------------------
-    print("\nBenchmark results w/o reranker (recall@k):")
+    print("\nBenchmark results w/o reranker (recall@k):", flush=True)
     for k, r in recalls.items():
-        print(f"Recall@{k}: {r:.4f}")
+        print(f"Recall@{k}: {r:.4f}", flush=True)
 
     # -------------------------------
     # Step 5: Benchmark with reranker
@@ -401,9 +401,9 @@ def main():
     # -------------------------------
     # Step 5: Print results
     # -------------------------------
-    print("\nBenchmark results with reranker (recall@k):")
+    print("\nBenchmark results with reranker (recall@k):", flush=True)
     for k, r in recalls.items():
-        print(f"Recall@{k}: {r:.4f}")
+        print(f"Recall@{k}: {r:.4f}", flush=True)
 
 
 if __name__ == "__main__":

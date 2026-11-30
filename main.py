@@ -31,26 +31,26 @@ def main():
     ]
 
     dataset = make_cross_product_dataset(queries, passages)
-    print(dataset)
-    print(dataset[0])
+    print(dataset, flush=True)
+    print(dataset[0], flush=True)
 
     # Load datasets
     train_dataset = (
         load_germandpr()
     )  # returns HF Dataset with 'query', 'passage', 'label'
-    print("\n ######################   DATASET   ########################")
-    print(train_dataset)
-    print(train_dataset[0])
-    print(train_dataset[1])
-    print(train_dataset[2])
-    print(train_dataset[3])
-    print(train_dataset[4])
+    print("\n ######################   DATASET   ########################", flush=True)
+    print(train_dataset, flush=True)
+    print(train_dataset[0], flush=True)
+    print(train_dataset[1], flush=True)
+    print(train_dataset[2], flush=True)
+    print(train_dataset[3], flush=True)
+    print(train_dataset[4], flush=True)
 
     eval_dataset = (
         load_germanquad()
     )  # returns HF Dataset with 'query', 'passage', 'label'
-    print(eval_dataset)
-    print(eval_dataset[0])
+    print(eval_dataset, flush=True)
+    print(eval_dataset[0], flush=True)
 
     model_class = BGEM3FlagModel(
         "models/bge-m3",
@@ -104,11 +104,11 @@ def main():
 
         # Similarity matrix
         sim_teacher = query_teacher_emb @ passage_teacher_emb.transpose(-2, -1)
-        print(sim_teacher)
+        print(sim_teacher, flush=True)
 
         # Z-score normalization
         sim_teacher = (sim_teacher - sim_teacher.mean()) / sim_teacher.std()
-        print(sim_teacher)
+        print(sim_teacher, flush=True)
 
         # Student embeddings
         query_student_emb = batch_encode_detached(
@@ -136,11 +136,11 @@ def main():
 
         # Similarity matrix
         sim_student = query_student_emb @ passage_student_emb.transpose(-2, -1)
-        print(sim_student)
+        print(sim_student, flush=True)
 
         # Z-score normalization
         sim_student = (sim_student - sim_student.mean()) / sim_student.std()
-        print(sim_student)
+        print(sim_student, flush=True)
 
     training_args = TrainingArguments(
         output_dir="./output",

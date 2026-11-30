@@ -150,20 +150,19 @@ def main() -> None:
         tids = ", ".join(f"{t!r}:{i}" for t, i in sparse_out["token_ids"].items())
         return f"  tokens ({sparse_out['num_active']}): {{{toks}}}\n  token_ids:   {{{tids}}}"
 
-    print("=== Queries ===")
+    print("=== Queries ===", flush=True)
     for idx, (text, sparse_out) in enumerate(zip(texts, query_outputs)):
-        print(f"[Q{idx}] {text!r}")
-        print(_fmt_sparse(sparse_out))
+        print(f"[Q{idx}] {text!r}", flush=True)
+        print(_fmt_sparse(sparse_out), flush=True)
 
-    print("\n=== Passages ===")
+    print("\n=== Passages ===", flush=True)
     for idx, (p_text, p_out) in enumerate(zip(passages, passage_outputs)):
-        print(f"[P{idx}] {p_text!r}")
-        print(_fmt_sparse(p_out))
+        print(f"[P{idx}] {p_text!r}", flush=True)
+        print(_fmt_sparse(p_out), flush=True)
 
-    print("\n=== Query–Passage Interaction Matrix (PyTorch) ===")
-    print(sim_matrix)
-
-    print("\n=== Breakdown ===")
+    print("\n=== Query–Passage Interaction Matrix (PyTorch) ===", flush=True)
+    print(sim_matrix, flush=True)
+    print("\n=== Breakdown ===", flush=True)
     for qi, q_out in enumerate(query_outputs):
         q_ids = q_out["ids"]
         for pi, p_out in enumerate(passage_outputs):
@@ -184,8 +183,10 @@ def main() -> None:
             terms = ", ".join(
                 f"{tok!r}:{prod:.3f} ({qw:.2f}*{pw:.2f})"
                 for prod, tok, qw, pw in shared
+            print(
+                f"[Q{qi} x P{pi}] dot={dot_score:.4f} | {terms or 'no overlap'}",
+                flush=True,
             )
-            print(f"[Q{qi} x P{pi}] dot={dot_score:.4f} | {terms or 'no overlap'}")
 
 
 if __name__ == "__main__":
