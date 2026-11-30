@@ -238,10 +238,7 @@ class ModernBertWithSparseAndSpamHeadModel(ModernBertWithSparseHeadModel):
         super().__init__(config)
 
         self.spam_head = nn.Linear(
-            config.vocab_size,
-            1,
-            bias=True,
-            device=self.activation_head.weight.device,
+            config.vocab_size, 2, bias=True, device=self.activation_head.weight.device
         )
 
         self.post_init()
@@ -257,10 +254,12 @@ class ModernBertWithSparseAndSpamHeadModel(ModernBertWithSparseHeadModel):
         out = super().forward(
             input_ids=input_ids, attention_mask=attention_mask, **kwargs
         )
-        spam_logits = self.spam_head(out["embeddings"]).squeeze(-1)
+        spam_logits = self.spam_head(out["embeddings"])
+        spam_probs = torch.softmax(spam_logits, dim=-1)
         return {
             "embeddings": out["embeddings"],
             "spam_logits": spam_logits,
+            "spam_probs": spam_probs,
         }
 
 
