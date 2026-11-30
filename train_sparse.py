@@ -302,6 +302,8 @@ class RecallEvaluationCallback(TrainerCallback):
 
     def on_save(self, args, state, control, model, **kwargs):
         """Compute recall@k evaluation when model is saved."""
+        if not state.is_world_process_zero:
+            return
         print("Computing recall@k evaluation... ", end="", flush=True)
 
         # Validate rerank_k
@@ -367,7 +369,15 @@ def main():
     base_url = os.environ.get("RERANKER_BASE_URL", "http://localhost:30000/v1")
 
     # set default device
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    local_rank = int(os.environ.get("LOCAL_RANK", -1))
+    if torch.cuda.is_available():
+        if local_rank >= 0:
+            torch.cuda.set_device(local_rank)
+            device = torch.device(f"cuda:{local_rank}")
+        else:
+            device = torch.device("cuda:0")
+    else:
+        device = torch.device("cpu")
 
     # use fast float32 computations
     torch.set_float32_matmul_precision("high")
