@@ -22,6 +22,7 @@ This project implements knowledge distillation where smaller student models lear
 - **Dual Pooling Architectures**: 
   - `ModernBertWithActivationHeadModel`: Dense attention-weighted pooling
   - `ModernBertWithSparseHeadModel`: Sparse vocabulary-based representations
+  - `ModernBertWithSparseAndSpamHeadModel`: Sparse pooling + linear spam classifier head
 - **Multi-Dataset Support**: GermanQuAD, GermanDPR, and mMARCO datasets
 - **Advanced Evaluation**: Recall@k metrics with SGLang reranker integration
 - **Efficient Training**: Frozen backbone with trainable pooling heads only
@@ -35,7 +36,7 @@ git clone <repository-url>
 cd embedding-distillation
 
 # Install dependencies (requires uv)
-uv install
+uv sync
 ```
 
 ## Architecture
@@ -61,14 +62,14 @@ Input → Tokenizer → ModernBert (frozen) → Activation Head → Vocabulary S
 ### Basic Training
 
 ```python
-from trainer import AttachedPooledEmbedderTrainer
+from train_sparse import AttachedPooledEmbedderTrainer
 from model_definition import ModernBertWithActivationHeadModel
 from data_loading import load_germandpr, passthrough_collator
 from transformers import TrainingArguments
 import torch
 
 # Load models
-student_model = ModernBertWithActivationHeadModel.from_pretrained("models/ettin-encoder-32m")
+student_model = ModernBertWithActivationHeadModel.from_pretrained("models/ettin-encoder-17m")
 student_model.setup_for_training()
 
 # Training setup
@@ -191,7 +192,7 @@ multilang_data = load_mmarco_multilang(languages=["english", "german", "french"]
 ### Detached Training (Legacy)
 
 ```python
-from trainer import DetachedPooledEmbedderTrainer
+from train_sparse import DetachedPooledEmbedderTrainer
 
 # Uses separate activation head with detached gradients
 trainer = DetachedPooledEmbedderTrainer(
@@ -204,7 +205,7 @@ trainer = DetachedPooledEmbedderTrainer(
 ### Attached Training (Recommended)
 
 ```python
-from trainer import AttachedPooledEmbedderTrainer
+from train_sparse import AttachedPooledEmbedderTrainer
 
 # Uses integrated model with built-in pooling head
 trainer = AttachedPooledEmbedderTrainer(
@@ -241,7 +242,7 @@ recalls_reranked = benchmark_model(
 ### Training with Evaluation Callback
 
 ```python
-from trainer import RecallEvaluationCallback
+from train_sparse import RecallEvaluationCallback
 
 callback = RecallEvaluationCallback(
     model_tokenizer=tokenizer,
@@ -283,7 +284,7 @@ teacher = BGEM3FlagModel(
 )
 
 # Student model setup  
-student = ModernBertWithActivationHeadModel.from_pretrained("models/ettin-encoder-32m")
+student = ModernBertWithActivationHeadModel.from_pretrained("models/ettin-encoder-17m")
 student.setup_for_training()  # Freeze backbone, enable head training
 ```
 
@@ -293,11 +294,14 @@ student.setup_for_training()  # Freeze backbone, enable head training
 ├── data_loading.py         # Dataset loaders and preprocessors
 ├── model_definition.py     # Custom model architectures
 ├── model_support.py        # Encoding utilities for different model types
-├── trainer.py             # Custom trainer classes and callbacks
 ├── metrics_support.py      # Evaluation metrics and benchmarking
-├── main.py                # Example usage and testing
-├── pyproject.toml         # Dependencies and project config
-└── README.md              # This file
+├── train_sparse.py         # Two-stage sparse distillation trainer & callbacks
+├── train_spam.py           # Direct Maildir spam head training & normalization
+├── encode_sparse_stdout.py # CPU sparse encoder emitting binary SPSF stream
+├── train_spam_stdin.py     # Streaming HF Trainer consuming SPSF records
+├── tools/                  # Checkpoint inspection, local resolver & run_opt.sh
+├── pyproject.toml          # Dependencies and project config
+└── README.md               # This file
 ```
 
 ### Module Overview
@@ -305,7 +309,8 @@ student.setup_for_training()  # Freeze backbone, enable head training
 - **`data_loading.py`**: Pure functions for dataset loading and batch processing
 - **`model_definition.py`**: HuggingFace-compatible model classes with custom pooling
 - **`model_support.py`**: Composable encoding functions for different model architectures
-- **`trainer.py`**: Training logic with similarity-based distillation loss
+- **`train_sparse.py`**: Sparse distillation trainer and `RecallEvaluationCallback`
+- **`train_spam.py` / `train_spam_stdin.py` / `encode_sparse_stdout.py`**: Direct and split-host streaming spam head training
 - **`metrics_support.py`**: Evaluation pipeline with recall@k and reranking support
 
 ## Loss Function
