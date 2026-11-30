@@ -95,6 +95,81 @@ trainer = AttachedPooledEmbedderTrainer(
 trainer.train()
 ```
 
+### CLI Training & Checkpoint Inspection
+
+```bash
+# 1. Distill sparse embeddings from BGE-M3 (warmup & multilingual mMARCO)
+uv run python train_sparse.py --batch-size 32 --grad-accum 1
+
+# 2. Train spam classifier directly on local Maildir folders (not needing a GPU on mail host)
+uv run --extra cpu python train_spam.py \
+  --model ./checkpoints-mmarco/checkpoint-100000 \
+  --ham ./maildir/ham --spam ./maildir/spam \
+  --epochs 3 --batch-size 32 --grad-accum 1 --lr 5e-3 \
+  --output-dir ./checkpoints-spam
+
+# 3. Inspect sparse token weights or evaluate a spam checkpoint (not needing a GPU on host)
+PYTHONPATH=. uv run --extra cpu python tools/inspect_sparse_checkpoint.py ./checkpoints-mmarco/checkpoint-100000
+PYTHONPATH=. uv run --extra cpu python tools/inspect_spam_checkpoint.py ./checkpoints-spam/checkpoint-450 \
+  --ham ./maildir/eval_ham --spam ./maildir/eval_spam
+```
+
+### Split-Host Streaming Spam Training (via Jump Host)
+
+Stream anonymous `SPSF` sparse records from a CPU mail host to a GPU training host without raw email text leaving the mail server:
+
+```bash
+# Option A: Pull from mail host to GPU host locally
+ssh -J user@jump-host user@mail-host \
+  "cd /path/to/repo && ./tools/run_opt.sh uv run --extra cpu python encode_sparse_stdout.py \
+    --model ./checkpoints-mmarco/checkpoint-100000 \
+    --ham ./maildir/ham --spam ./maildir/spam --limit 20000 \
+    --max-length 2048 --batch-size 32 --manifest ./manifest.tsv" \
+  | uv run python train_spam_stdin.py \
+    --model ./checkpoints-mmarco/checkpoint-100000 \
+    --epochs 5 --batch-size 64 --grad-accum 4 --lr 5e-3 \
+    --output-dir ./checkpoints-spam \
+  | tee train.log
+
+# Option B: Push from mail host locally to remote GPU host
+./tools/run_opt.sh uv run --extra cpu python encode_sparse_stdout.py \
+  --model ./checkpoints-mmarco/checkpoint-100000 \
+  --ham ./maildir/ham --spam ./maildir/spam --limit 20000 \
+  --max-length 2048 --batch-size 32 --manifest ./manifest.tsv \
+  | ssh -J user2@jump-host2 user@gpu-host \
+    "cd /path/to/repo && uv run python train_spam_stdin.py \
+      --model ./checkpoints-mmarco/checkpoint-100000 \
+      --epochs 5 --batch-size 64 --grad-accum 4 --lr 5e-3 \
+      --output-dir ./checkpoints-spam" \
+  | tee train.log
+
+# Option C: Orchestrate both remotely from a third host (mail host to GPU host)
+ssh -J user@jump-host user@mail-host \
+  "cd /path/to/repo && ./tools/run_opt.sh uv run --extra cpu python encode_sparse_stdout.py \
+    --model ./checkpoints-mmarco/checkpoint-100000 \
+    --ham ./maildir/ham --spam ./maildir/spam --limit 20000 \
+    --max-length 2048 --batch-size 32 --manifest ./manifest.tsv" \
+  | ssh -J user2@jump-host2 user@gpu-host \
+    "cd /path/to/repo && uv run python train_spam_stdin.py \
+      --model ./checkpoints-mmarco/checkpoint-100000 \
+      --epochs 5 --batch-size 64 --grad-accum 4 --lr 5e-3 \
+      --output-dir ./checkpoints-spam" \
+  | tee train.log
+```
+
+#### Resolving Misclassified Samples Locally (`tools/local_resolver.py`)
+
+`train_spam_stdin.py` logs repeatedly misclassified records by anonymous `sample#<idx>`. On the mail host, resolve those indices back to local file paths and `Message-ID`s using either the `--manifest` TSV or identical Maildir sampling flags (`--ham`, `--spam`, `--limit` with `seed=42`):
+
+```bash
+# Using the manifest written during encoding (recommended)
+PYTHONPATH=. uv run --extra cpu python tools/local_resolver.py --manifest ./manifest.tsv train.log
+
+# Or deterministically re-sampling the same Maildir directories without a manifest
+PYTHONPATH=. uv run --extra cpu python tools/local_resolver.py \
+  --ham ./maildir/ham --spam ./maildir/spam --limit 20000 train.log
+```
+
 ### Evaluation with Recall@k
 
 ```python
