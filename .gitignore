@@ -6,3 +6,6 @@ models
 __pycache__
 output
 uv.lock
+data
+checkpoint-*
+datasets
