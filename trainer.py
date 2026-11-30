@@ -4,7 +4,6 @@ os.environ["HF_HUB_OFFLINE"] = "1"
 
 import numpy as np
 import torch
-from datasets import concatenate_datasets
 from FlagEmbedding import BGEM3FlagModel
 from transformers import AutoTokenizer, Trainer, TrainerCallback, TrainingArguments
 
@@ -14,6 +13,7 @@ from data_loading import (
     load_mmarco_multilang,
     passthrough_collator,
 )
+from datasets import concatenate_datasets
 from metrics_support import (
     benchmark_model,
     prepare_germanquad_for_benchmark,

@@ -184,6 +184,7 @@ def main() -> None:
             terms = ", ".join(
                 f"{tok!r}:{prod:.3f} ({qw:.2f}*{pw:.2f})"
                 for prod, tok, qw, pw in shared
+            )
             print(
                 f"[Q{qi} x P{pi}] dot={dot_score:.4f} | {terms or 'no overlap'}",
                 flush=True,
