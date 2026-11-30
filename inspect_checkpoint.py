@@ -162,6 +162,7 @@ def main() -> None:
 
     print("\n=== Query–Passage Interaction Matrix (PyTorch) ===", flush=True)
     print(sim_matrix, flush=True)
+
     print("\n=== Breakdown ===", flush=True)
     for qi, q_out in enumerate(query_outputs):
         q_ids = q_out["ids"]
