@@ -2,7 +2,6 @@ import argparse
 import os
 
 os.environ["HF_HUB_OFFLINE"] = "1"
-
 import torch
 from FlagEmbedding import BGEM3FlagModel
 from transformers import AutoTokenizer, Trainer, TrainerCallback, TrainingArguments
@@ -14,18 +13,9 @@ from data_loading import (
     passthrough_collator,
 )
 from datasets import concatenate_datasets
-from metrics_support import (
-    benchmark_model,
-    prepare_germanquad_for_benchmark,
-)
-from model_definition import (
-    ModernBertWithSparseHeadModel,
-)
-from model_support import (
-    batch_encode_attached,
-    batch_encode_bge_m3,
-    batch_encode_detached,
-)
+from metrics_support import benchmark_model, prepare_germanquad_for_benchmark
+from model_definition import ModernBertWithSparseHeadModel
+from model_support import batch_encode_bge_m3, batch_encode_detached
 
 
 class DetachedPooledEmbedderTrainer(Trainer):
@@ -54,16 +44,10 @@ class DetachedPooledEmbedderTrainer(Trainer):
         self.passage_max_length = passage_max_length
         self.passage_pad_to = passage_pad_to
         self.batch_size = batch_size
-
-        # Freeze parent model
         for param in self.model.parameters():
             param.requires_grad = False
-
-        # Ensure activation_head is trainable
         for param in self.activation_head.parameters():
             param.requires_grad = True
-
-        # Make the HF Trainer aware of the activation_head
         self.model.activation_head = self.activation_head
 
     def create_optimizer(self):
@@ -87,15 +71,9 @@ class DetachedPooledEmbedderTrainer(Trainer):
     def compute_loss(
         self, model, inputs, num_items_in_batch=None, return_outputs=False
     ):
-        # inputs contains raw 'query', 'passage', 'label'
-        # print(inputs)
-        # exit(1)
         queries = inputs["query"]
         passages = inputs["passage"]
-        # labels = inputs["label"].float()
-
         with torch.no_grad():
-            # Teacher embeddings
             query_teacher_emb = batch_encode_bge_m3(
                 self.bge_m3_model,
                 self.bge_m3_tokenizer,
@@ -116,16 +94,10 @@ class DetachedPooledEmbedderTrainer(Trainer):
                 max_length=self.passage_max_length,
                 pad_to=self.passage_pad_to,
             ).float()
-
-            # Similarity matrix
             sim_teacher = query_teacher_emb @ passage_teacher_emb.transpose(-2, -1)
-
-            # Z-score normalization
             sim_teacher = (sim_teacher - sim_teacher.mean()) / sim_teacher.std().clamp(
-                min=1e-6
+                min=1e-06
             )
-
-        # Student embeddings
         query_student_emb = batch_encode_detached(
             model,
             self.model_tokenizer,
@@ -148,19 +120,60 @@ class DetachedPooledEmbedderTrainer(Trainer):
             max_length=self.passage_max_length,
             pad_to=self.passage_pad_to,
         )
-
-        # Similarity matrix
         sim_student = query_student_emb @ passage_student_emb.transpose(-2, -1)
-
-        # Z-score normalization
         sim_student = (sim_student - sim_student.mean()) / sim_student.std().clamp(
-            min=1e-6
+            min=1e-06
         )
-
-        # MSE loss
         loss = torch.nn.functional.mse_loss(sim_student, sim_teacher)
-
         return (loss, sim_student) if return_outputs else loss
+
+
+class PairTokenCollator:
+    def __init__(
+        self, student_tok, teacher_tok, q_max: int, q_pad: int, p_max: int, p_pad: int
+    ):
+        self.student_tok = student_tok
+        self.teacher_tok = teacher_tok
+        self.q_max, self.q_pad = (q_max, q_pad)
+        self.p_max, self.p_pad = (p_max, p_pad)
+
+    def __call__(self, features: list[dict]) -> dict:
+        queries = [f["query"] for f in features]
+        passages = [f["passage"] for f in features]
+        return {
+            "q_student": self.student_tok(
+                queries,
+                padding="longest",
+                pad_to_multiple_of=self.q_pad,
+                truncation=True,
+                max_length=self.q_max,
+                return_tensors="pt",
+            ),
+            "p_student": self.student_tok(
+                passages,
+                padding="longest",
+                pad_to_multiple_of=self.p_pad,
+                truncation=True,
+                max_length=self.p_max,
+                return_tensors="pt",
+            ),
+            "q_teacher": self.teacher_tok(
+                queries,
+                padding="longest",
+                pad_to_multiple_of=self.q_pad,
+                truncation=True,
+                max_length=self.q_max,
+                return_tensors="pt",
+            ),
+            "p_teacher": self.teacher_tok(
+                passages,
+                padding="longest",
+                pad_to_multiple_of=self.p_pad,
+                truncation=True,
+                max_length=self.p_max,
+                return_tensors="pt",
+            ),
+        }
 
 
 class AttachedPooledEmbedderTrainer(Trainer):
@@ -191,77 +204,34 @@ class AttachedPooledEmbedderTrainer(Trainer):
     def compute_loss(
         self, model, inputs, num_items_in_batch=None, return_outputs=False
     ):
-        # inputs contains raw 'query', 'passage', 'label'
-        # print(inputs)
-        # exit(1)
-        queries = inputs["query"]
-        passages = inputs["passage"]
-        # labels = inputs["label"].float()
-
+        device = next(model.parameters()).device
+        t_dev = self.bge_m3_model.model.device
         with torch.no_grad():
-            # Teacher embeddings
-            query_teacher_emb = batch_encode_bge_m3(
-                self.bge_m3_model,
-                self.bge_m3_tokenizer,
-                queries,
-                batch_size=self.batch_size,
-                padding="longest",
-                truncation=True,
-                max_length=self.query_max_length,
-                pad_to=self.query_pad_to,
-            ).float()
-            passage_teacher_emb = batch_encode_bge_m3(
-                self.bge_m3_model,
-                self.bge_m3_tokenizer,
-                passages,
-                batch_size=self.batch_size,
-                padding="longest",
-                truncation=True,
-                max_length=self.passage_max_length,
-                pad_to=self.passage_pad_to,
-            ).float()
-
-            # Similarity matrix
-            sim_teacher = query_teacher_emb @ passage_teacher_emb.transpose(-2, -1)
-
-            # Z-score normalization
+            q_t = self.bge_m3_model(
+                inputs["q_teacher"].to(t_dev),
+                return_dense=False,
+                return_sparse=True,
+                return_sparse_embedding=True,
+                return_colbert_vecs=False,
+            )["sparse_vecs"].float()
+            p_t = self.bge_m3_model(
+                inputs["p_teacher"].to(t_dev),
+                return_dense=False,
+                return_sparse=True,
+                return_sparse_embedding=True,
+                return_colbert_vecs=False,
+            )["sparse_vecs"].float()
+            sim_teacher = q_t @ p_t.transpose(-2, -1)
             sim_teacher = (sim_teacher - sim_teacher.mean()) / sim_teacher.std().clamp(
-                min=1e-6
+                min=1e-06
             )
-
-        # Student embeddings
-        query_student_emb = batch_encode_attached(
-            model,
-            self.model_tokenizer,
-            queries,
-            batch_size=self.batch_size,
-            padding="longest",
-            truncation=True,
-            max_length=self.query_max_length,
-            pad_to=self.query_pad_to,
-        )
-        passage_student_emb = batch_encode_attached(
-            model,
-            self.model_tokenizer,
-            passages,
-            batch_size=self.batch_size,
-            padding="longest",
-            truncation=True,
-            max_length=self.passage_max_length,
-            pad_to=self.passage_pad_to,
-        )
-
-        # Similarity matrix
-        sim_student = query_student_emb @ passage_student_emb.transpose(-2, -1)
-
-        # Z-score normalization
+        q_s = model(**inputs["q_student"].to(device))["embeddings"]
+        p_s = model(**inputs["p_student"].to(device))["embeddings"]
+        sim_student = q_s @ p_s.transpose(-2, -1)
         sim_student = (sim_student - sim_student.mean()) / sim_student.std().clamp(
-            min=1e-6
+            min=1e-06
         )
-
-        # MSE loss
         loss = torch.nn.functional.mse_loss(sim_student, sim_teacher)
-
         return (loss, sim_student) if return_outputs else loss
 
 
@@ -302,8 +272,6 @@ class RecallEvaluationCallback(TrainerCallback):
         if not state.is_world_process_zero:
             return
         print("Computing recall@k evaluation... ", end="", flush=True)
-
-        # Validate rerank_k
         if self.rerank_fn is not None:
             if self.rerank_k is None:
                 raise ValueError(
@@ -313,8 +281,6 @@ class RecallEvaluationCallback(TrainerCallback):
                 raise ValueError(
                     f"rerank_k ({self.rerank_k}) must be >= max(k_values) ({max(self.k_values)})"
                 )
-
-        # Benchmark with proper full-length inputs
         was_training = model.training
         model.eval()
         recalls = benchmark_model(
@@ -330,9 +296,7 @@ class RecallEvaluationCallback(TrainerCallback):
         )
         if was_training:
             model.train()
-
         print("Recall:", end="", flush=True)
-        # Log results safely
         for k, recall_val in recalls.items():
             state.log_history.append(
                 {"eval_recall@{}".format(k): recall_val, "step": state.global_step}
@@ -360,12 +324,9 @@ def main():
     passage_pad_to = 64
     batch_size = cli_args.batch_size
     dropout = 0.1
-    learning_rate = 2e-4
+    learning_rate = 0.0002
     evaluate_at_k = [1, 5, 10, 20, 50]
-
     base_url = os.environ.get("RERANKER_BASE_URL", "http://localhost:30000/v1")
-
-    # set default device
     local_rank = int(os.environ.get("LOCAL_RANK", -1))
     if torch.cuda.is_available():
         if local_rank >= 0:
@@ -375,45 +336,29 @@ def main():
             device = torch.device("cuda:0")
     else:
         device = torch.device("cpu")
-
-    # use fast float32 computations
     torch.set_float32_matmul_precision("high")
-
-    # Load datasets
     eval_dataset = load_germanquad(split="test")
     warmup_dataset = concatenate_datasets(
         [load_germandpr(split="train"), load_germanquad(split="train")]
     ).shuffle(seed=42)
-
-    # model_class = BGEM3FlagModel("models/bge-m3", use_fp16=True)
     model_class = BGEM3FlagModel(
-        "models/bge-m3",
-        pooling_method="mean",
-        use_fp16=True,
-        devices=[str(device)],
+        "models/bge-m3", pooling_method="mean", use_fp16=True, devices=[str(device)]
     )
-
     bge_m3_tokenizer = model_class.tokenizer
     assert bge_m3_tokenizer.is_fast, "Expected fast tokenizer for bge-m3"
     bge_m3_model = model_class.model
     bge_m3_model.to(device)
-
     student_tokenizer = AutoTokenizer.from_pretrained(
         "models/ettin-encoder-17m", local_files_only=True, use_fast=True
     )
     student_model = ModernBertWithSparseHeadModel.from_pretrained(
         "models/ettin-encoder-17m", local_files_only=True
     )
-
     student_model.setup_for_training()
     student_model.to(device)
-
-    # Convert to unique queries/passages + labels_per_query
     unique_queries, unique_passages, labels_per_query = (
         prepare_germanquad_for_benchmark(eval_dataset)
     )
-
-    # Benchmark with proper full-length inputs
     recalls = benchmark_model(
         model=student_model,
         tokenizer=student_tokenizer,
@@ -422,17 +367,11 @@ def main():
         labels_per_query=labels_per_query,
         k_values=evaluate_at_k,
         batch_size=batch_size,
-        # rerank_fn=lambda q, p: sglang_reranker_fn(q, p, base_url=base_url),
-        # rerank_k=50
     )
-
     print("Initial Recall:", end="", flush=True)
-    # Log results safely
     for k, recall_val in recalls.items():
         print(f" @{k}:{recall_val:.2f}", end="", flush=True)
     print(".", flush=True)
-
-    # Instantiate callback
     recall_callback = RecallEvaluationCallback(
         model_tokenizer=student_tokenizer,
         eval_queries=unique_queries,
@@ -440,10 +379,7 @@ def main():
         labels_per_query=labels_per_query,
         k_values=evaluate_at_k,
         batch_size=batch_size,
-        # rerank_fn=lambda q, p: sglang_reranker_fn(q, p, base_url=base_url),
-        # rerank_k=50
     )
-
     common_trainer_kwargs = dict(
         model=student_model,
         data_collator=passthrough_collator,
@@ -457,12 +393,11 @@ def main():
         batch_size=batch_size,
         callbacks=[recall_callback],
     )
-
     warmup_args = TrainingArguments(
         output_dir="./checkpoints-warmup",
         num_train_epochs=1,
         per_device_train_batch_size=batch_size,
-        learning_rate=1e-4,
+        learning_rate=0.0001,
         lr_scheduler_type="cosine",
         warmup_steps=150,
         logging_steps=50,
@@ -474,31 +409,27 @@ def main():
         report_to="none",
         gradient_accumulation_steps=cli_args.grad_accum,
     )
-
     warmup_trainer = AttachedPooledEmbedderTrainer(
         args=warmup_args, train_dataset=warmup_dataset, **common_trainer_kwargs
     )
     warmup_trainer.train()
-
     mmarco_dataset = load_mmarco_multilang(split="train")
-
     mmarco_args = TrainingArguments(
         output_dir="./checkpoints-mmarco",
-        max_steps=100_000,
+        max_steps=100000,
         per_device_train_batch_size=batch_size,
-        learning_rate=2e-5,
+        learning_rate=2e-05,
         lr_scheduler_type="cosine",
         warmup_steps=100,
         logging_steps=100,
         save_strategy="steps",
-        save_steps=5_000,
+        save_steps=5000,
         bf16=False,
         remove_unused_columns=False,
         dataloader_num_workers=0,
         report_to="none",
         gradient_accumulation_steps=cli_args.grad_accum,
     )
-
     mmarco_trainer = AttachedPooledEmbedderTrainer(
         args=mmarco_args, train_dataset=mmarco_dataset, **common_trainer_kwargs
     )
